@@ -197,13 +197,21 @@ bool checkCrashpadReports( const QString& databasePath )
         const auto reportFile = QString::fromStdString( report.file_path.value() );
 #endif
 
-        QProcess stackProcess;
-        stackProcess.start( stackwalker, QStringList() << reportFile );
-        stackProcess.waitForFinished();
-
         QString formattedReport = reportFile;
-        formattedReport.append( QChar::LineFeed )
-            .append( QString::fromUtf8( stackProcess.readAllStandardOutput() ) );
+        formattedReport.append( QChar::LineFeed );
+
+        // Not all platforms have a native tool to decode the report
+        if ( QFileInfo::exists( stackwalker ) ) {
+            QProcess stackProcess;
+            stackProcess.start( stackwalker, QStringList() << reportFile );
+            stackProcess.waitForFinished();
+            formattedReport.append( QString::fromUtf8( stackProcess.readAllStandardOutput() ) );
+        }
+        else {
+            formattedReport.append(
+                "Report preview is not available on this platform, use \"Open report directory\" "
+                "to inspect the report file." );
+        }
 
         if ( QDialog::Accepted == askUserConfirmation( formattedReport, reportFile ) ) {
             database->RequestUpload( report.uuid );

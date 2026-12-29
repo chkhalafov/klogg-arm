@@ -227,13 +227,20 @@ if(KLOGG_USE_SENTRY)
       COMMENT "Copy crash_handler"
     )
 
-    add_custom_command(
-      TARGET klogg
-      POST_BUILD
-      COMMAND cmake -E copy ${SYMS_TOOLS}/minidump_dump $<TARGET_FILE_DIR:klogg>/klogg_minidump_dump
-      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-      COMMENT "Copy stackwalk"
-    )
+    set(CRASH_TOOLS $<TARGET_FILE_DIR:klogg>/klogg_crashpad_handler)
+
+    # Prebuilt minidump_dump is x86_64 only. Shipping it in ARM64 package
+    # would make klogg depend on Rosetta or qemu.
+    if(NOT KLOGG_TARGET_ARM64)
+      add_custom_command(
+        TARGET klogg
+        POST_BUILD
+        COMMAND cmake -E copy ${SYMS_TOOLS}/minidump_dump $<TARGET_FILE_DIR:klogg>/klogg_minidump_dump
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Copy stackwalk"
+      )
+      list(APPEND CRASH_TOOLS $<TARGET_FILE_DIR:klogg>/klogg_minidump_dump)
+    endif()
   else()
     add_custom_command(
       TARGET klogg
@@ -263,11 +270,11 @@ if(KLOGG_USE_SENTRY)
   endif()
 
   if(APPLE)
-    install(PROGRAMS $<TARGET_FILE_DIR:klogg>/klogg_minidump_dump $<TARGET_FILE_DIR:klogg>/klogg_crashpad_handler
+    install(PROGRAMS ${CRASH_TOOLS}
             DESTINATION $<TARGET_BUNDLE_CONTENT_DIR:klogg>/MacOS
     )
   elseif(NOT WIN32)
-    install(PROGRAMS $<TARGET_FILE_DIR:klogg>/klogg_minidump_dump $<TARGET_FILE_DIR:klogg>/klogg_crashpad_handler
+    install(PROGRAMS ${CRASH_TOOLS}
             DESTINATION ${CMAKE_INSTALL_BINDIR}
     )
   endif()
