@@ -3,8 +3,8 @@
 ## Overview
 
 These instructions will get you a copy of the project up and running on your local machine for development and testing purposes.
-Local builds can be faster because code can be optimized for current CPU instead of generic x86-64. Support for SSE4/AVX code paths
-will be enabled if available on build machine.
+Local builds can be faster because code can be optimized for current CPU instead of generic x86-64 or Apple M1. Support for SSE4/AVX code paths
+will be enabled if available on build machine. To get binaries that run on other machines pass `-DKLOGG_GENERIC_CPU=ON` to cmake.
 
 ## Getting the Source
 
@@ -29,9 +29,9 @@ To build Klogg:
   - QtXml
   - QtTools
 
-To build Hyperscan regular expressions backend (default):
+To build Hyperscan (default on 64-bit Windows) or Vectorscan (default on Linux and Mac) regular expressions backend:
 
-- CPU with support for [SSSE3](https://en.wikipedia.org/wiki/SSSE3) instructions (for Hyperscan backend)
+- x86-64 CPU with support for [SSSE3](https://en.wikipedia.org/wiki/SSSE3) (Hyperscan) or SSE4.2 (Vectorscan) instructions, or 64-bit ARM CPU (Vectorscan only)
 - Boost (1.58 or later, header-only part)
 - Ragel (6.8 or later; precompiled binary is provided for Windows; has to be installed from package managers on Linux or Homebrew on Mac)
 
@@ -55,8 +55,8 @@ If a library can't be found, the one provided by CPM will be used.
 
 By default Klogg is built without support for reporting crash dumps. This can be enabled via cmake option `-DKLOGG_USE_SENTRY=ON`.
 
-Klogg uses Hyperscan regular expressions library which requires CPU with SSSE3 support, ragel and boost headers.
-Klogg can be built with only Qt reqular expressions backend by passing `-DKLOGG_USE_HYPERSCAN=OFF` to cmake.
+Klogg uses Hyperscan or its portable fork Vectorscan as regular expressions library. Both require ragel and boost headers.
+Klogg can be built with only Qt reqular expressions backend by passing `-DKLOGG_USE_HYPERSCAN=OFF -DKLOGG_USE_VECTORSCAN=OFF` to cmake.
 
 Klogg can use custom memory allocator. By default it uses TBB memory allocator for Windows, mimalloc on Linux and default system allocator on MacOS.
 Memory allocator override can be turned off by passing `-DKLOGG_OVERRIDE_MALLOC`. If you want to use TBB allocator on Linux then pass
@@ -149,12 +149,13 @@ Put libcrypto-1_1 and libssl-1_1 for desired architecture near klogg binaries.
 
 ### Building on Mac OS
 
-Klogg requires macOS High Sierra (10.13) or higher.
+Klogg runs natively on both Apple Silicon (arm64) and Intel Macs. Apple Silicon requires macOS Big Sur (11) or higher,
+Intel requires macOS High Sierra (10.13) or higher. Qt version used for the build can raise these limits.
 
 Install [Homebrew](https://brew.sh/) using terminal:
 
 ```
-/usr/bin/ruby -e "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install)"
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
 
 Homebrew installer should also install xcode command line tools.
@@ -165,7 +166,7 @@ Download and install build dependencies:
 brew install cmake ninja qt boost ragel
 ```
 
-Usually path to qt installation looks like `/usr/local/Cellar/qt/5.14.0/lib/cmake/Qt5`
+Homebrew is installed to `/opt/homebrew` on Apple Silicon and to `/usr/local` on Intel. Use `brew --prefix` to get the path.
 
 Configure and build klogg:
 
@@ -173,7 +174,7 @@ Configure and build klogg:
 cd <path_to_klogg_repository_clone>
 mkdir build_root
 cd build_root
-cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DQt5_DIR=<path_to_qt_install> ..
+cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH="$(brew --prefix)" ..
 cmake --build .
 ```
 
@@ -181,7 +182,18 @@ Binaries are placed into `build_root/output`.
 
 By default, klogg will rely on cmake to figure out target MacOS version. Usually it uses build host version.
 To override default cmake value pass an option `-DKLOGG_OSX_DEPLOYMENT_TARGET=<target>` to cmake during configuration step,
-`<target>` is one of `10.14`, `10.15`, `11`, `12`. Klogg's traget must be greater or equal to target used by Qt libraries.
+`<target>` is a macOS version, for example `11`, `12.0` or `14.0`. Klogg's target must be greater or equal to target used by Qt libraries.
+
+Klogg is built for the architecture of the build machine. On Apple Silicon make sure that terminal, cmake and Homebrew are native
+and not running under Rosetta: `uname -m` should print `arm64`. To check the result run
+
+```
+lipo -archs output/klogg.app/Contents/MacOS/klogg
+```
+
+Universal binaries are not supported. To get packages for both architectures build each of them separately
+and select the architecture with `-DCMAKE_OSX_ARCHITECTURES=arm64` or `-DCMAKE_OSX_ARCHITECTURES=x86_64`
+if it is different from the build machine. Qt and other libraries must support selected architecture.
 
 ## Running tests
 
