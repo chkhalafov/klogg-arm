@@ -2,6 +2,10 @@ set(QAPPLICATION_CLASS QApplication)
 
 include(CPM)
 
+# Some dependencies still declare compatibility with CMake older than 3.5,
+# which is a hard error starting from CMake 4 (the version Homebrew installs).
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
 set(_TMP_CPM_USE_LOCAL_PACKAGES ${CPM_USE_LOCAL_PACKAGES})
 
 cpmaddpackage("gh:simdutf/simdutf@5.6.2")
@@ -58,7 +62,7 @@ elseif(KLOGG_USE_VECTORSCAN)
     GITHUB_REPOSITORY
     VectorCamp/vectorscan
     GIT_TAG
-    d29730e1cb9daaa66bda63426cdce83505d2c809
+    57b313cfe740395ccfeb902951d3805592be115f
     EXCLUDE_FROM_ALL
     YES
     OPTIONS

@@ -20,7 +20,15 @@
 #include "cpu_info.h"
 #include <QtGlobal>
 
-#if defined( Q_OS_WIN )
+#if defined( Q_PROCESSOR_ARM_64 )
+
+CpuInstructions supportedCpuInstructions()
+{
+    // Advanced SIMD is a mandatory part of AArch64, no runtime detection is needed
+    return CpuInstructions::NEON;
+}
+
+#elif defined( Q_OS_WIN )
 
 #include <array>
 #include <bitset>

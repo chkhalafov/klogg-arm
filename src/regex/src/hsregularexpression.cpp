@@ -28,7 +28,6 @@
 #ifdef KLOGG_HAS_HS
 #include "hsregularexpression.h"
 
-#include "cpu_info.h"
 #include "log.h"
 
 namespace {
@@ -148,10 +147,8 @@ HsRegularExpression::HsRegularExpression( const RegularExpressionPattern& patter
 HsRegularExpression::HsRegularExpression( const klogg::vector<RegularExpressionPattern>& patterns )
     : patterns_( patterns )
 {
-    auto requiredInstructuins = CpuInstructions::SSE2;
-    requiredInstructuins |= CpuInstructions::SSSE3;
-
-    if ( hasRequiredInstructions( supportedCpuInstructions(), requiredInstructuins ) ) {
+    // The library knows what it needs on each architecture: SSSE3 on x86, NEON on ARM.
+    if ( hs_valid_platform() == HS_SUCCESS ) {
         auto compileHsDatabase = []( const klogg::vector<RegularExpressionPattern>& expressions,
                                      QString& errorMessage, bool isPrefilter ) -> hs_database_t* {
             hs_database_t* db = nullptr;
@@ -221,7 +218,7 @@ HsRegularExpression::HsRegularExpression( const klogg::vector<RegularExpressionP
         }
     }
     else {
-        LOG_WARNING << "Cpu doesn't have sse2 or ssse3, use qt regex engine";
+        LOG_WARNING << "Cpu is not supported by hyperscan/vectorscan, use qt regex engine";
     }
 
     if ( database_ ) {

@@ -30,7 +30,6 @@
 
 #include "compressedlinestorage.h"
 #include "containers.h"
-#include "cpu_info.h"
 #include "linetypes.h"
 #include "log.h"
 
@@ -48,16 +47,9 @@ void CompressedLinePositionStorage::move_from( CompressedLinePositionStorage&& o
 
     nbLines_ = orig.nbLines_;
     lastPos_ = orig.lastPos_;
-    canUseSimdSelect_ = orig.canUseSimdSelect_;
 
     orig.nbLines_ = 0_lcount;
     orig.lastPos_ = 0_offset;
-}
-
-CompressedLinePositionStorage::CompressedLinePositionStorage()
-{
-    auto requiredInstructions = CpuInstructions::SSE41;
-    canUseSimdSelect_ = hasRequiredInstructions( supportedCpuInstructions(), requiredInstructions );
 }
 
 CompressedLinePositionStorage::CompressedLinePositionStorage(

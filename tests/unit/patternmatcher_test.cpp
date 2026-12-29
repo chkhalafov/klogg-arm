@@ -19,6 +19,11 @@
 
 #include <catch2/catch.hpp>
 
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "hsregularexpression.h"
 #include "regularexpression.h"
 
 SCENARIO( "Pattern matcher in boolean mode", "[patternmatcher]" )
@@ -65,3 +70,70 @@ SCENARIO( "Pattern matcher in boolean mode", "[patternmatcher]" )
         REQUIRE_FALSE( expression.isValid() );
     }
 }
+
+#ifdef KLOGG_HAS_HS
+SCENARIO( "Vectorized regex engine gives same results as Qt engine", "[patternmatcher]" )
+{
+    const std::vector<QString> patterns = {
+        "needle",
+        "NeEdLe",
+        "x|y|needle",
+        "n[a-e]{2}dle",
+        "needle.*tail",
+        "head.*needle",
+        "[0-9]{3}-[0-9]{4}",
+        "^needle",
+        "needle$",
+        "[^a-z .]",
+    };
+
+    // Place tokens at different offsets to cover all alignments and block boundaries
+    std::vector<std::string> lines = { "", "needle", "tail" };
+    for ( auto offset = 0u; offset < 80u; ++offset ) {
+        const std::string filler( offset, '.' );
+        lines.push_back( filler + "needle" );
+        lines.push_back( filler + " needle " + filler );
+        lines.push_back( filler + "needl" + filler );
+        lines.push_back( "head" + filler + "needle" + filler + "tail" );
+        lines.push_back( filler + "555-1234" + filler );
+        lines.push_back( filler + "555-123" + filler );
+    }
+
+    klogg::vector<RegularExpressionPattern> allPatterns;
+    for ( const auto isCaseSensitive : { true, false } ) {
+        for ( const auto& pattern : patterns ) {
+            allPatterns.emplace_back( pattern, isCaseSensitive, false, false, false );
+        }
+    }
+
+    WHEN( "Matching patterns one by one" )
+    {
+        for ( const auto& pattern : allPatterns ) {
+            const auto matcher = HsRegularExpression( pattern ).createMatcher();
+
+            // Silent fallback to Qt engine means that SIMD support was not detected
+            const auto* hsMatcher = std::get_if<HsSingleMatcher>( &matcher );
+            REQUIRE( hsMatcher != nullptr );
+
+            const DefaultRegularExpressionMatcher qtMatcher( { pattern } );
+            for ( const auto& line : lines ) {
+                CAPTURE( pattern.pattern.toStdString(), pattern.isCaseSensitive, line );
+                REQUIRE( hsMatcher->match( line ) == qtMatcher.match( line ) );
+            }
+        }
+    }
+
+    WHEN( "Matching all patterns at once" )
+    {
+        const auto matcher = HsRegularExpression( allPatterns ).createMatcher();
+        const auto* hsMatcher = std::get_if<HsMultiMatcher>( &matcher );
+        REQUIRE( hsMatcher != nullptr );
+
+        const DefaultRegularExpressionMatcher qtMatcher( allPatterns );
+        for ( const auto& line : lines ) {
+            CAPTURE( line );
+            REQUIRE( hsMatcher->match( line ) == qtMatcher.match( line ) );
+        }
+    }
+}
+#endif

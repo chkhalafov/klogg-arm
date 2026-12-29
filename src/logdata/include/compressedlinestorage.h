@@ -34,7 +34,7 @@
 
 class CompressedLinePositionStorage {
 public:
-    CompressedLinePositionStorage();
+    CompressedLinePositionStorage() = default;
 
     // Copy constructor would be slow, delete!
     CompressedLinePositionStorage( const CompressedLinePositionStorage& orig ) = delete;
@@ -98,8 +98,6 @@ private:
 
     // Current position (position of the end of the last line added)
     OffsetInFile lastPos_;
-
-    bool canUseSimdSelect_{ false };
 };
 
 #endif

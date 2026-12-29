@@ -30,6 +30,7 @@ enum class CpuInstructions : unsigned {
     POPCNT = 1 << 5,
     AVX = 1 << 6,
     AVX2 = 1 << 7,
+    NEON = 1 << 8,
 };
 
 inline CpuInstructions& operator|=( CpuInstructions& x, const CpuInstructions& y )
