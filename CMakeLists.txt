@@ -1,5 +1,18 @@
 cmake_minimum_required(VERSION 3.12)
 
+# The deployment target has to be known before the first project() call, otherwise
+# compiler checks and dependencies are configured for a different macOS version.
+set(KLOGG_OSX_DEPLOYMENT_TARGET
+    ""
+    CACHE STRING "Override target MacOS version"
+)
+if(KLOGG_OSX_DEPLOYMENT_TARGET)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET
+      "${KLOGG_OSX_DEPLOYMENT_TARGET}"
+      CACHE STRING "Minimum MacOS version to target" FORCE
+  )
+endif()
+
 project(
   klogg
   VERSION 24.11.0
@@ -19,7 +32,6 @@ option(KLOGG_BUILD_TESTS "Build tests" ON)
 option(KLOGG_USE_LTO "Use link time optimization" ON)
 option(KLOGG_USE_SENTRY "Use Sentry" OFF)
 option(KLOGG_GENERIC_CPU "Build for generic CPU" OFF)
-option(KLOGG_OSX_DEPLOYMENT_TARGET "Override target MacOS version" "")
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
   set(KLOGG_ARCH 32)
@@ -89,6 +101,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 #set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(StandardProjectSettings)
+include(TargetArchitecture)
 include(ucm)
 include(prepare_version)
 include(FindPkgConfig)
@@ -126,11 +139,14 @@ if(MSVC)
 else()
   ucm_add_flags(CXX "-fno-sized-deallocation -fno-omit-frame-pointer")
 
-  if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "arm64")
-    ucm_add_flags(C CXX "-march=native -mtune=generic")
+  if(KLOGG_TARGET_ARM64)
+    klogg_get_arm64_flags(KLOGG_ARM64_FLAGS)
+    if(KLOGG_ARM64_FLAGS)
+      ucm_add_flags(C CXX "${KLOGG_ARM64_FLAGS}")
+    endif()
   else()
     ucm_add_flags(C CXX "-mmmx -msse -msse2 -msse3 -mssse3 -msse4.1 -msse4.2 -mpopcnt")
-    if(KLOGG_GENERIC_CPU)
+    if(KLOGG_GENERIC_CPU OR KLOGG_CROSS_ARCH)
       ucm_add_flags(C CXX "-march=x86-64 -mtune=generic")
     else()
       ucm_add_flags(C CXX "-march=native -mtune=generic")
@@ -169,7 +185,7 @@ include(StaticAnalyzers)
 ucm_print_flags()
 
 if(APPLE)
-  if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "arm64")
+  if(KLOGG_TARGET_ARM64)
     message("Adding missing Threads workaround")
     set(CMAKE_THREAD_LIBS_INIT "-lpthread")
     set(CMAKE_HAVE_THREADS_LIBRARY 1)
@@ -207,10 +223,7 @@ message("Qt version ${KLOGG_QT_VERSION}")
 message("LTO ${KLOGG_USE_LTO}")
 
 if(APPLE)
-  if(${KLOGG_OSX_DEPLOYMENT_TARGET})
-    set(CMAKE_OSX_DEPLOYMENT_TARGET ${KLOGG_OSX_DEPLOYMENT_TARGET})
-    message("OSX target ${CMAKE_OSX_DEPLOYMENT_TARGET}")
-  endif()
+  message("OSX target ${CMAKE_OSX_DEPLOYMENT_TARGET}")
 endif()
 
 set(CMAKE_AUTOMOC OFF)
