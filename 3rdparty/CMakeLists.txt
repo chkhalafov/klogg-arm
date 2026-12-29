@@ -56,13 +56,25 @@ if(KLOGG_USE_HYPERSCAN)
   target_link_libraries(klogg_hyperscan INTERFACE hs)
   target_include_directories(klogg_hyperscan INTERFACE ${hyperscan_SOURCE_DIR}/src)
 elseif(KLOGG_USE_VECTORSCAN)
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+     AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 11
+     AND NOT KLOGG_TARGET_ARM64
+  )
+    # 5.4.11 is the last version that builds for x86 with GCC older than 11,
+    # later ones use -march=x86-64-v2
+    set(VECTORSCAN_GIT_TAG d29730e1cb9daaa66bda63426cdce83505d2c809)
+  else()
+    # 5.4.14
+    set(VECTORSCAN_GIT_TAG 57b313cfe740395ccfeb902951d3805592be115f)
+  endif()
+
   cpmaddpackage(
     NAME
     vectorscan
     GITHUB_REPOSITORY
     VectorCamp/vectorscan
     GIT_TAG
-    57b313cfe740395ccfeb902951d3805592be115f
+    ${VECTORSCAN_GIT_TAG}
     EXCLUDE_FROM_ALL
     YES
     OPTIONS
