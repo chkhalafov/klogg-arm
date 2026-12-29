@@ -41,7 +41,6 @@ static const qint64 VBL_NB_LINES = 50000LL;
 namespace {
 
 class WriteFileThread : public QThread {
-    Q_OBJECT
   public:
     WriteFileThread( QFile* file, int numberOfLines = 200,
                      WriteFileModification flag = WriteFileModification::None )
@@ -81,8 +80,6 @@ class WriteFileThread : public QThread {
 
     int result_{};
 };
-
-#include "logdata_test.moc"
 
 #ifdef _WIN32
 void writeDataToFileBackground( QFile& file, int numberOfLines = 200,

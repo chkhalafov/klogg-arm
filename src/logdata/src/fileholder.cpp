@@ -16,7 +16,7 @@
 namespace {
 void openFileByHandle( QFile* file )
 {
-    bool openedByHandle = false;
+    bool isOpened = false;
 
 #ifdef Q_OS_WIN
     //
@@ -44,7 +44,7 @@ void openFileByHandle( QFile* file )
         int fd = _open_osfhandle( (intptr_t)fileHandle, _O_RDONLY );
         LOG_INFO << "Got fd " << fd;
         if ( fd != -1 ) {
-            openedByHandle = file->open( fd, QIODevice::ReadOnly, QFile::AutoCloseHandle );
+            isOpened = file->open( fd, QIODevice::ReadOnly, QFile::AutoCloseHandle );
         }
         else {
             LOG_WARNING << "Failed to open file by handle " << file->fileName();
@@ -55,10 +55,16 @@ void openFileByHandle( QFile* file )
         LOG_WARNING << "Failed to open file by handle " << file->fileName();
     }
 #endif
-    if ( !openedByHandle ) {
-        file->open( QIODevice::ReadOnly );
+    if ( !isOpened ) {
+        isOpened = file->open( QIODevice::ReadOnly );
     }
-    LOG_INFO << "QFile opened";
+
+    if ( isOpened ) {
+        LOG_INFO << "QFile opened";
+    }
+    else {
+        LOG_WARNING << "Failed to open file " << file->fileName() << ": " << file->errorString();
+    }
 }
 } // namespace
 

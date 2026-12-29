@@ -17,6 +17,7 @@
  * along with klogg.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cstdint> // exprtk expects it to be already included
 #include <exprtk.hpp>
 #include <string_view>
 
