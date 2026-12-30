@@ -53,8 +53,6 @@ If a library can't be found, the one provided by CPM will be used.
 
 ### Configuration options
 
-By default Klogg is built without support for reporting crash dumps. This can be enabled via cmake option `-DKLOGG_USE_SENTRY=ON`.
-
 Klogg uses Hyperscan or its portable fork Vectorscan as regular expressions library. Both require ragel and boost headers.
 Klogg can be built with only Qt reqular expressions backend by passing `-DKLOGG_USE_HYPERSCAN=OFF -DKLOGG_USE_VECTORSCAN=OFF` to cmake.
 
@@ -144,9 +142,6 @@ CMake should generate `klogg.sln` file in `<path_to_project_root>\build_root` di
 
 Binaries are placed into `build_root/output`.
 
-For https network urls support download precompiled openssl library https://mirror.firedaemon.com/OpenSSL/openssl-1.1.1l-dev.zip.
-Put libcrypto-1_1 and libssl-1_1 for desired architecture near klogg binaries.
-
 ### Building on Mac OS
 
 Klogg runs natively on both Apple Silicon (arm64) and Intel Macs. Apple Silicon requires macOS Big Sur (11) or higher,
@@ -190,6 +185,9 @@ and not running under Rosetta: `uname -m` should print `arm64`. To check the res
 ```
 lipo -archs output/klogg.app/Contents/MacOS/klogg
 ```
+
+To get a dmg file for other people, run `packaging/osx/make_dmg.sh`. It builds klogg with Qt from qt.io in `build_dmg`,
+because Qt from Homebrew only runs on the macOS version of the build machine.
 
 Universal binaries are not supported. To get packages for both architectures build each of them separately
 and select the architecture with `-DCMAKE_OSX_ARCHITECTURES=arm64` or `-DCMAKE_OSX_ARCHITECTURES=x86_64`

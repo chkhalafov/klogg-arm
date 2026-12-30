@@ -101,7 +101,6 @@ if Hyperscan can't handle the search pattern. However, in this case search will 
 
 * using dedicated open file item in `File` menu or in the sidebar
 * dragging files from the file manager
-* downloading files from a provided url
 * providing one or many files via the command line
 * using recent files or favorite menu items.
 
@@ -118,11 +117,6 @@ content or extension.
 *klogg* can open compressed files (`gzip`, `bzip2`, `xz`, `lzma`). Such files are
 decompressed to a temporary folder and then opened. The compression type is
 determined automatically by file content or extension.
-
-#### Remote URLs
-
-*klogg* can open files from remote URLs. In that case, *klogg* will
-download the file to a temporary directory and open it from there.
 
 #### Recent files
 
@@ -260,6 +254,78 @@ replace its content with selected text. There are shortcuts `Ctrl+Z` and `Ctrl+S
 
 New tabs can be opened in Scratchpad using the `Ctrl+N` hotkey.
 
+### AI assistant
+
+`View->Show AI assistant` opens a chat about the logs which are open in the
+window. The assistant can list the open files, read and search them, scroll
+the view to a line and run a search for you. These tools cannot
+change the files.
+
+*klogg* does not talk to AI providers itself. It starts an AI agent on your
+computer which speaks the [Agent Client Protocol](https://agentclientprotocol.com):
+
+| Agent          | What to install                                     |
+|----------------|-----------------------------------------------------|
+| GitHub Copilot | `npm install -g @github/copilot`                    |
+| Gemini         | `npm install -g @google/gemini-cli`                 |
+| Claude         | `npm install -g @agentclientprotocol/claude-agent-acp` |
+| OpenAI Codex   | `npm install -g @agentclientprotocol/codex-acp`     |
+
+Any other agent can be set as a custom command.
+
+Press `Sign in` before the first question. Your browser opens, and you allow the
+access on the page of the provider. For GitHub Copilot you also enter the code
+which *klogg* shows. GitHub names the application "GitHub Copilot CLI" there,
+because that is the program which signs in. The agent keeps the login, *klogg*
+does not see it.
+
+*klogg* never signs in on its own: logins of other applications, such as the
+Copilot CLI in your terminal or the GitHub CLI, and keys in environment variables
+are not used. `Sign out` removes the login, your chats stay. If you use the same
+account in the Copilot CLI outside of *klogg*, you may have to sign in there again.
+A custom command uses whatever login it has itself.
+
+**Your questions, and the log lines which the assistant reads to answer them, are
+sent to the provider of the agent.** Nothing is sent before you ask something.
+
+Below the question you choose what the assistant may do without asking, the model
+and its effort. The choices come from the agent, and *klogg* uses them for new chats
+too.
+
+The assistant can also run commands on your computer, such as a Python script, and
+write files. It does this with the rights of your user, and asks each time before it
+does. **With `Allow all` it does not ask**, neither for commands nor for your MCP servers,
+and this stays on for later chats until you change it back. Logs can contain text from
+others which tries to mislead the assistant, so only use it with logs you trust. To
+forbid commands and writing for GitHub Copilot, set the command in the settings to
+`copilot --acp --allow-tool=klogg --deny-tool=url --deny-tool=shell --deny-tool=write`.
+
+The clock button shows earlier chats. *klogg* keeps them on your computer, in the folder
+`chats` next to `mcp.json`, also after you sign out. All chats use the same login. You
+can go on with a chat after you have signed in to another agent. Your next question then
+also sends the earlier questions and answers to its provider, but not what the tools
+returned. Agents keep their own copy of the chats, which *klogg* cannot delete for all
+of them.
+
+#### MCP servers
+
+The servers are in `mcp.json`. The settings of the assistant show its location and can
+open it. On macOS it is `~/Library/Application Support/klogg/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "jira": { "url": "https://example.com/mcp",
+              "headers": { "Authorization": "Bearer ${env:JIRA_TOKEN}" } },
+    "files": { "command": "npx", "args": [ "-y", "some-mcp-server" ] }
+  }
+}
+```
+
+The `mcp.json` of VS Code, with `servers` instead of `mcpServers`, works too, except for
+its `${input:...}` questions. Changes are used from the next chat on. Applications
+started from the macOS Dock do not see the variables of your shell.
+
 ## Settings
 
 ### General
@@ -303,15 +369,6 @@ immediately perform search when pattern is update from context menu.
     closed windows will be saved to open session on next *klogg* start.
     When exiting *klogg* using `File->Exit` all windows are saved and
     will be reopened.
-
-#### Version checking options
-
-If version checking is enabled then *klogg* will try to grab a version
-information file from the GitHub repository and see if a new version has been released
-once per week.
-
-Stable builds will check if a new stable version is available and pop a dialogue about it.
-Testing builds will check for new testing versions.
 
 ### View
 
@@ -391,13 +448,6 @@ will ask user permission to extract archives content to a temporary folder.
 If you do not want *klogg* to ask for permission, check 
 "extract archives without confirmation" option.
 
-#### File download
-
-By default, *klogg* will not download files using HTTPS if certificates
-can't be checked. In some development environments self-signed 
-certificates are used. In this case, *klogg* can be instructed to ignore
-SSL errors.
-
 ### Advanced options
 
 These options refer to the customization of performance related settings.
@@ -420,20 +470,31 @@ a desired level of verbosity. Log files are saved to a temporary directory.
 A log level of 4 or 5 is usually enough. Enabling logging can slow down 
 regular expressions search.
 
-## Crash reporting
+## Privacy
 
-*klogg* uses Crashpad crash handler to collect minidump files in case of 
-unexpected crashes. At startup, *klogg* checks for new minidumps and asks  the user
-if these files should be sent to developers.
+*klogg* does not collect or send anything about you, your computer or your logs. It does
+not check for updates, sends no crash reports, opens no network port and makes no network
+connections itself. `Help->Report issue` and the links in the `Help` menu open your
+browser. The address contains the version of *klogg* and nothing else.
 
-Crash report provides information about:
+There are two local sockets, which only programs of your own user can reach: one opens
+files in the running window, and one gives the log tools to the AI agent while it runs.
 
-* operating system: name, version, architecture, cpu features, system memory
-* Qt version
-* modules that were loaded into *klogg* process: filename, size and hashes for symbols
-* stacktraces for all running threads in *klogg* process
+The AI assistant is off until you sign in. Then the agent, which is a program of its
+provider, connects to that provider:
 
-These minidumps do not include the full content of *klogg* process memory during the crash.
+* It sends your questions, what the tools return for them, such as log lines, and the
+  earlier part of the chat. Without this the assistant cannot answer.
+* It sends your login, and counts which model you use and how many tokens.
+* *klogg* switches off the usage and error reports of the agents, their updates, and
+  the services which do not belong to the provider, as far as the agents allow it.
+* GitHub Copilot cannot open web pages, also with `Allow all`. It only recognizes
+  addresses which are written in a command. A script can still connect to anything.
+* File paths are shown to the model without your home folder. The agent still names
+  its version and the operating system. GitHub Copilot also sends a random number which
+  stands for this computer. The result of a command can contain anything the command
+  prints.
+* Your own MCP servers connect to wherever you have set them up for.
 
 ## Keyboard commands
 

@@ -90,6 +90,10 @@ class CrawlerWidget : public QSplitter,
     LineNumber getTopLine() const;
     // Get the selected text as a string (from the main window)
     QString getSelectedText() const;
+    // Get the current line (in the main window)
+    LineNumber currentLine() const;
+    // Get the text of the search field
+    QString searchPattern() const;
     // True for partial selection
     bool isPartialSelection() const;
 
@@ -124,6 +128,10 @@ class CrawlerWidget : public QSplitter,
 
     void focusSearchEdit();
     void goToLine();
+    // Select the line in both windows and scroll to it
+    void showLine( LineNumber line );
+    // Run a search as if the user had entered it
+    void search( const QString& pattern, bool isRegex, bool matchCase );
 
     // Instructs the widget to reconfigure itself because Config() has changed.
     void applyConfiguration();

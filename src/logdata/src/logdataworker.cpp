@@ -772,7 +772,7 @@ OperationResult FullIndexOperation::run()
         const auto errorString = QString( "FullIndexOperation failed: %1" ).arg( err.what() );
         LOG_ERROR << errorString;
         dispatchToMainThread( [ errorString ]() {
-            IssueReporter::askUserAndReportIssue( IssueTemplate::Exception, errorString );
+            IssueReporter::askUserAndReportIssue( errorString );
         } );
 
         {
@@ -808,7 +808,7 @@ OperationResult PartialIndexOperation::run()
         const auto errorString = QString( "PartialIndexOperation failed: %1" ).arg( err.what() );
         LOG_ERROR << errorString;
         dispatchToMainThread( [ errorString ]() {
-            IssueReporter::askUserAndReportIssue( IssueTemplate::Exception, errorString );
+            IssueReporter::askUserAndReportIssue( errorString );
         } );
 
         {
@@ -833,7 +833,7 @@ OperationResult CheckFileChangesOperation::run()
             = QString( "CheckFileChangesOperation failed: %1" ).arg( err.what() );
         LOG_ERROR << errorString;
         dispatchToMainThread( [ errorString ]() {
-            IssueReporter::askUserAndReportIssue( IssueTemplate::Exception, errorString );
+            IssueReporter::askUserAndReportIssue( errorString );
         } );
         Q_EMIT fileCheckFinished( MonitoredFileStatus::Truncated );
         return MonitoredFileStatus::Truncated;

@@ -22,13 +22,11 @@
 
 #include <QString>
 
-enum class IssueTemplate { Crash, Exception, Bug };
-
 class IssueReporter {
   public:
-    static void askUserAndReportIssue( IssueTemplate issueTemplate,
-                                       const QString& information = {} );
-    static void reportIssue( IssueTemplate issueTemplate, const QString& information = {} );
+    // The information is only shown to the user
+    static void askUserAndReportIssue( const QString& information );
+    static void reportIssue();
 };
 
 #endif

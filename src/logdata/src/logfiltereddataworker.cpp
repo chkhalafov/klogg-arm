@@ -498,7 +498,7 @@ void FullSearchOperation::run( SearchData& searchData )
         const auto errorString = QString( "FullSearchOperation failed: %1" ).arg( err.what() );
         LOG_ERROR << errorString;
         dispatchToMainThread( [ errorString ]() {
-            IssueReporter::askUserAndReportIssue( IssueTemplate::Exception, errorString );
+            IssueReporter::askUserAndReportIssue( errorString );
         } );
         searchData.clear();
     }
@@ -523,7 +523,7 @@ void UpdateSearchOperation::run( SearchData& searchData )
         const auto errorString = QString( "UpdateSearchOpertaion failed: %1" ).arg( err.what() );
         LOG_ERROR << errorString;
         dispatchToMainThread( [ errorString ]() {
-            IssueReporter::askUserAndReportIssue( IssueTemplate::Exception, errorString );
+            IssueReporter::askUserAndReportIssue( errorString );
         } );
         searchData.clear();
     }

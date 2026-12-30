@@ -186,6 +186,16 @@ QString CrawlerWidget::getSelectedText() const
         return logMainView_->getSelectedText();
 }
 
+LineNumber CrawlerWidget::currentLine() const
+{
+    return currentLineNumber_;
+}
+
+QString CrawlerWidget::searchPattern() const
+{
+    return searchLineEdit_->currentText();
+}
+
 bool CrawlerWidget::isPartialSelection() const
 {
     if ( filteredView_->hasFocus() )
@@ -310,9 +320,25 @@ void CrawlerWidget::goToLine()
 
         const auto selectedLine
             = LineNumber( static_cast<LineNumber::UnderlyingType>( newLine - 1 ) );
-        filteredView_->trySelectLine( logFilteredData_->getLineIndexNumber( selectedLine ) );
-        logMainView_->trySelectLine( selectedLine );
+        showLine( selectedLine );
     }
+}
+
+void CrawlerWidget::showLine( LineNumber line )
+{
+    filteredView_->trySelectLine( logFilteredData_->getLineIndexNumber( line ) );
+    logMainView_->trySelectLine( line );
+}
+
+void CrawlerWidget::search( const QString& pattern, bool isRegex, bool matchCase )
+{
+    matchCaseButton_->setChecked( matchCase );
+    useRegexpButton_->setChecked( isRegex );
+    inverseButton_->setChecked( false );
+    booleanButton_->setChecked( false );
+    searchLineEdit_->setEditText( pattern );
+    updatePredefinedFiltersWidget();
+    startNewSearch();
 }
 
 //

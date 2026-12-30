@@ -5,5 +5,8 @@ add_executable(file_write_helper
 
 target_link_libraries(file_write_helper klogg_utils tbb)
 
+add_executable(fake_agent fake_agent.cpp)
+target_link_libraries(fake_agent Qt${QT_VERSION_MAJOR}::Core)
+
 add_library(test_utils INTERFACE)
 target_include_directories(test_utils SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})

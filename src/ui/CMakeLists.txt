@@ -37,6 +37,11 @@ add_library(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/filesidebar.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/segmentedcontrol.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/startpage.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/assistanthistory.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/assistantoptions.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/assistantpanel.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/assistantsettingsdialog.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/windowlogtools.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/viewinterface.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/viewtools.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/scratchpad.h
@@ -46,7 +51,6 @@ add_library(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/tabnamemapping.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/iconloader.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/displayfilepath.h
-  ${CMAKE_CURRENT_SOURCE_DIR}/include/downloader.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/decompressor.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/fontutils.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/colorlabelsmanager.h
@@ -90,6 +94,11 @@ add_library(
   ${CMAKE_CURRENT_SOURCE_DIR}/src/filesidebar.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/segmentedcontrol.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/startpage.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/assistanthistory.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/assistantoptions.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/assistantpanel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/assistantsettingsdialog.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/windowlogtools.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/viewtools.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/scratchpad.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/tabbedscratchpad.cpp
@@ -97,7 +106,6 @@ add_library(
   ${CMAKE_CURRENT_SOURCE_DIR}/src/tabnamemapping.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/iconloader.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/displayfilepath.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/downloader.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/decompressor.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/colorlabelsmanager.cpp
 )
@@ -120,8 +128,8 @@ target_link_libraries(
   klogg_ui
   PUBLIC project_options
          project_warnings
+         klogg_assistant
          klogg_logdata
-         klogg_versioncheck
          klogg_karchive
          Qt${QT_VERSION_MAJOR}::Widgets
          Qt${QT_VERSION_MAJOR}::Xml

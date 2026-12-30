@@ -46,6 +46,7 @@
 #include <qcolor.h>
 #include <string>
 #include <string_view>
+#include <QVariantMap>
 
 #include "persistable.h"
 
@@ -251,13 +252,56 @@ class Configuration final : public Persistable<Configuration> {
     }
 
     // Accessors
-    bool versionCheckingEnabled() const
+    // AI assistant
+    QString assistantAgent() const
     {
-        return enableVersionChecking_;
+        return assistantAgent_;
     }
-    void setVersionCheckingEnabled( bool enabled )
+    void setAssistantAgent( const QString& agent )
     {
-        enableVersionChecking_ = enabled;
+        assistantAgent_ = agent;
+    }
+    // Empty for the default command of the agent
+    QString assistantCommand() const
+    {
+        return assistantCommand_;
+    }
+    void setAssistantCommand( const QString& command )
+    {
+        assistantCommand_ = command;
+    }
+    // JSON
+    // Agents which the user has signed in to from klogg
+    bool isAssistantSignedIn( const QString& agent ) const
+    {
+        return assistantSignedIn_.contains( agent );
+    }
+    void setAssistantSignedIn( const QString& agent, bool isSignedIn )
+    {
+        assistantSignedIn_.removeAll( agent );
+        if ( isSignedIn ) {
+            assistantSignedIn_.append( agent );
+        }
+    }
+
+    // Choices such as the model, by the id of the agent and of the option
+    QVariantMap assistantOptions( const QString& agent ) const
+    {
+        return assistantOptions_.value( agent ).toMap();
+    }
+    void setAssistantOptions( const QString& agent, const QVariantMap& options )
+    {
+        assistantOptions_[ agent ] = options;
+    }
+
+    // Only from early versions, the servers are in a file of their own now
+    QString assistantMcpServers() const
+    {
+        return assistantMcpServers_;
+    }
+    void setAssistantMcpServers( const QString& servers )
+    {
+        assistantMcpServers_ = servers;
     }
 
     // View settings
@@ -268,6 +312,14 @@ class Configuration final : public Persistable<Configuration> {
     void setSidebarVisible( bool isVisible )
     {
         sidebarVisible_ = isVisible;
+    }
+    bool isAssistantVisible() const
+    {
+        return assistantVisible_;
+    }
+    void setAssistantVisible( bool isVisible )
+    {
+        assistantVisible_ = isVisible;
     }
     bool isOverviewVisible() const
     {
@@ -378,15 +430,6 @@ class Configuration final : public Persistable<Configuration> {
     void setExtractArchivesAlways( bool extract )
     {
         extractArchivesAlways_ = extract;
-    }
-
-    bool verifySslPeers() const
-    {
-        return verifySslPeers_;
-    }
-    void setVerifySslPeers( bool verify )
-    {
-        verifySslPeers_ = verify;
     }
 
     bool forceFontAntialiasing() const
@@ -568,6 +611,12 @@ class Configuration final : public Persistable<Configuration> {
     // View settings
     bool overviewVisible_ = true;
     bool sidebarVisible_ = true;
+    bool assistantVisible_ = false;
+    QString assistantAgent_ = "copilot";
+    QString assistantCommand_;
+    QStringList assistantSignedIn_;
+    QVariantMap assistantOptions_;
+    QString assistantMcpServers_;
     bool lineNumbersVisibleInMain_ = false;
     bool lineNumbersVisibleInFiltered_ = true;
     bool minimizeToTray_ = false;
@@ -592,12 +641,8 @@ class Configuration final : public Persistable<Configuration> {
     bool enableLogging_ = false;
     int loggingLevel_ = 4;
 
-    bool enableVersionChecking_ = true;
-
     bool extractArchives_ = true;
     bool extractArchivesAlways_ = false;
-
-    bool verifySslPeers_ = true;
 
     bool forceFontAntialiasing_ = false;
     bool enableQtHighDpi_ = true;

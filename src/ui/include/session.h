@@ -83,6 +83,9 @@ class Session : public std::enable_shared_from_this<Session> {
     void getFileInfo( const ViewInterface* view, uint64_t* fileSize, uint64_t* fileNbLine,
                       QDateTime* lastModified ) const;
 
+    // Get the lines of the file shown in the view
+    std::shared_ptr<LogData> logData( const ViewInterface* view ) const;
+
     // Get a (non-const) reference to the QuickFind pattern.
     std::shared_ptr<QuickFindPattern> quickFindPattern() const
     {
@@ -177,6 +180,11 @@ class WindowSession {
                       QDateTime* lastModified ) const
     {
         return appSession_->getFileInfo( view, fileSize, fileNbLine, lastModified );
+    }
+
+    std::shared_ptr<LogData> logData( const ViewInterface* view ) const
+    {
+        return appSession_->logData( view );
     }
 
     std::vector<QString> openedFiles() const

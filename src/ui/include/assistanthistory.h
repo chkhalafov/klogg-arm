@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016 -- 2019 Anton Filimonov and other contributors
+ * Copyright (C) 2026 klogg contributors
  *
  * This file is part of klogg.
  *
@@ -17,36 +17,32 @@
  * along with klogg.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef KLOGG_DOWNLOADER_H
-#define KLOGG_DOWNLOADER_H
+#ifndef KLOGG_ASSISTANTHISTORY_H
+#define KLOGG_ASSISTANTHISTORY_H
 
-#include <QFile>
-#include <QNetworkAccessManager>
+#include <QJsonArray>
+#include <QScrollArea>
 
-class Downloader : public QObject {
+class QVBoxLayout;
+
+// Earlier chats
+class AssistantHistory : public QScrollArea {
     Q_OBJECT
+
   public:
-    explicit Downloader( QObject* parent = nullptr );
+    explicit AssistantHistory( QWidget* parent = nullptr );
 
-    void download( const QUrl& url, QFile* outputFile );
-
-    QString lastError() const;
+    // Sessions in the format of the Agent Client Protocol, with the "agent" as an extra
+    void setSessions( const QJsonArray& sessions );
+    int count() const;
 
   Q_SIGNALS:
-    void downloadProgress( qint64 bytesReceived, qint64 bytesTotal );
-    void finished( bool );
-
-  private Q_SLOTS:
-    void downloadFinished();
-    void downloadReadyRead();
+    void picked( const QString& id );
+    void deletionRequested( const QString& id );
 
   private:
-    QNetworkAccessManager manager_;
-    QNetworkReply* currentDownload_ = nullptr;
-
-    QString lastError_;
-
-    QFile* output_;
+    QVBoxLayout* layout_;
+    int count_ = 0;
 };
 
-#endif // KLOGG_DOWNLOADER_H
+#endif

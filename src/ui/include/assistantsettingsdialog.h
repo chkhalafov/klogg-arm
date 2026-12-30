@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020, 2021 Anton Filimonov and other contributors
+ * Copyright (C) 2026 klogg contributors
  *
  * This file is part of klogg.
  *
@@ -17,28 +17,33 @@
  * along with klogg.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef KLOGG_CRASHHANDLER
-#define KLOGG_CRASHHANDLER
+#ifndef KLOGG_ASSISTANTSETTINGSDIALOG_H
+#define KLOGG_ASSISTANTSETTINGSDIALOG_H
 
-#ifdef KLOGG_USE_SENTRY
+#include <QDialog>
 
-#include <memory>
+class QComboBox;
+class QLabel;
+class QLineEdit;
+class QPlainTextEdit;
 
-class QTimer;
-class CrashHandler {
+// Choice of the AI agent and the MCP servers it can use
+class AssistantSettingsDialog : public QDialog {
+    Q_OBJECT
+
   public:
-    CrashHandler();
-    ~CrashHandler();
+    explicit AssistantSettingsDialog( QWidget* parent = nullptr );
+
+    void accept() override;
 
   private:
-    std::unique_ptr<QTimer> memoryUsageTimer_;
+    void showPreset();
+    void openFile();
+
+    QComboBox* agent_;
+    QLineEdit* command_;
+    QPlainTextEdit* mcpServers_;
+    QLabel* error_;
 };
-#else
-class CrashHandler {
-  public:
-    CrashHandler() = default;
-    ~CrashHandler() = default;
-};
-#endif
 
 #endif

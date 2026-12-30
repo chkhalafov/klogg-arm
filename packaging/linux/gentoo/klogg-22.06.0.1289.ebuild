@@ -62,7 +62,6 @@ src_configure() {
 		-DKLOGG_USE_LTO=$(usex lto)
 		-DKLOGG_BUILD_TESTS=$(usex test)
 		-DKLOGG_USE_MIMALLOC=OFF
-		-DKLOGG_USE_SENTRY=OFF
 	)
 
 	cmake_src_configure

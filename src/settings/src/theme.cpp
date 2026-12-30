@@ -171,6 +171,28 @@ QSplitter::handle { background: @line; }
 #segmentedControl QPushButton { background: transparent; color: @muted; border: 0;
     border-radius: 6px; padding: 3px 11px; min-height: 18px; }
 #segmentedControl QPushButton:checked { background: @control; color: @text; }
+#assistantPanel, #assistantChat, #assistantPanel QScrollArea { background: @window; border: 0; }
+#assistantHint { color: @muted; }
+#assistantError { color: @error; }
+#assistantQuestion { background: @soft; border-radius: 10px; padding: 8px 11px; }
+#assistantMessage { background: transparent; border: 0; padding: 0; }
+#assistantCard { background: @control; border: 1px solid @line; border-radius: 10px; }
+#assistantInput { background: @control; border: 1px solid @muted; border-radius: 10px; }
+#assistantInput QPlainTextEdit { background: transparent; border: 0; }
+#assistantOption { color: @muted; padding: 4px 6px; }
+#assistantOption[warning="true"] { color: @error; }
+#assistantOption:disabled { color: @muted; }
+#assistantChoice { background: transparent; border: 0; padding: 0; min-height: 0; text-align: left; }
+#assistantChoice:hover { background: @hover; }
+#assistantChoice:checked { background: @soft; }
+#assistantChoiceName { font-weight: 600; }
+#assistantInput QComboBox { background: transparent; border: 0; color: @muted; padding: 3px 2px; }
+#assistantToggle:checked { background: transparent; }
+#assistantToggle:hover { background: @hover; }
+#assistantSend { background: @accent; color: @accentText; padding: 6px 15px; border-radius: 8px; }
+#assistantCode { font-size: 20px; font-weight: 600; }
+#assistantSend:hover { background: @accentHover; }
+#assistantSend:disabled { background: @line; color: @muted; }
 #startPage { background: @base; }
 #startPage #subtitle { color: @muted; }
 #startPage #dropZone { background: @window; border: 1px dashed @muted; border-radius: 14px; }
@@ -188,6 +210,7 @@ QSplitter::handle { background: @line; }
         { "@control", control.name() },
         { "@sidebar", sidebar.name() },
         { "@window", window.name() },
+        { "@error", isDark ? QStringLiteral( "#ff9b8f" ) : QStringLiteral( "#b3261e" ) },
         { "@handle", blend( window, text, 0.25 ).name() },
         { "@hover", blend( window, text, 0.08 ).name() },
         { "@muted", mutedText.name() },
