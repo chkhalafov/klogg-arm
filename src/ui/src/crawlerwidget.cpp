@@ -57,7 +57,10 @@
 #include <QJsonDocument>
 #include <QKeySequence>
 #include <QLineEdit>
-#include <QListView>
+#include <QCheckBox>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QShortcut>
 #include <QStandardItemModel>
 #include <QStringListModel>
@@ -75,7 +78,9 @@
 #include "infoline.h"
 #include "quickfindpattern.h"
 #include "savedsearches.h"
+#include "segmentedcontrol.h"
 #include "shortcuts.h"
+#include "styles.h"
 
 static constexpr char AnsiColorSequenceRegex[] = "\\x1B\\[([0-9]{1,4}((;|:)[0-9]{1,3})*)?[mK]";
 
@@ -387,6 +392,7 @@ void CrawlerWidget::startNewSearch()
 
         auto index = tabbedFilteredView_->addTab( filteredView_, "" );
         tabbedFilteredView_->setCurrentIndex( index );
+        updateFilteredViewTabs();
 
         connect( logFilteredData_.get(), &LogFilteredData::searchProgressed, this,
                  &CrawlerWidget::updateFilteredView, Qt::QueuedConnection );
@@ -397,7 +403,9 @@ void CrawlerWidget::startNewSearch()
     }
 
     tabbedFilteredView_->setTabText( tabbedFilteredView_->currentIndex(),
-                                     "Find \"" + searchLineEdit_->currentText() + "\"" );
+                                     searchLineEdit_->currentText().isEmpty()
+                                         ? tr( "Results" )
+                                         : searchLineEdit_->currentText().replace( '&', "&&" ) );
 
     // Record the search line in the recent list
     // (reload the list first in case another glogg changed it)
@@ -965,7 +973,6 @@ void CrawlerWidget::setup()
 
     // The views
     auto bottomWindow = new QWidget;
-    bottomWindow->setContentsMargins( 2, 0, 2, 0 );
 
     overviewWidget_ = new OverviewWidget();
     logMainView_
@@ -1000,43 +1007,16 @@ void CrawlerWidget::setup()
         QVariant::fromValue<FilteredView::Visibility>( VisibilityFlags::Matches ) );
     visibilityModel_->appendRow( matchesItem );
 
-    auto* visibilityView = new QListView( this );
-    visibilityView->setMovement( QListView::Static );
-    // visibilityView->setMinimumWidth( 170 ); // Only needed with custom style-sheet
-
-    visibilityBox_ = new QComboBox();
-    visibilityBox_->setModel( visibilityModel_ );
-    visibilityBox_->setView( visibilityView );
-
-    // Select "Marks and matches" by default (same default as the filtered view)
-    visibilityBox_->setCurrentIndex( 0 );
-    visibilityBox_->setContentsMargins( 2, 2, 2, 2 );
-
-    // TODO: Maybe there is some way to set the popup width to be
-    // sized-to-content (as it is when the stylesheet is not overriden) in the
-    // stylesheet as opposed to setting a hard min-width on the view above.
-    /*visibilityBox_->setStyleSheet( " \
-        QComboBox:on {\
-            padding: 1px 2px 1px 6px;\
-            width: 19px;\
-        } \
-        QComboBox:!on {\
-            padding: 1px 2px 1px 7px;\
-            width: 19px;\
-            height: 16px;\
-            border: 1px solid gray;\
-        } \
-        QComboBox::drop-down::down-arrow {\
-            width: 0px;\
-            border-width: 0px;\
-        } \
-" );*/
+    QStringList visibilityLabels;
+    for ( auto row = 0; row < visibilityModel_->rowCount(); ++row ) {
+        visibilityLabels << visibilityModel_->item( row )->text();
+    }
+    // "Marks and matches" comes first and is selected by default (same default
+    // as the filtered view)
+    visibilityBox_ = new SegmentedControl( visibilityLabels );
 
     // Construct the Search Info line
     searchInfoLine_ = new InfoLine();
-    searchInfoLine_->setFrameStyle( QFrame::StyledPanel );
-    searchInfoLine_->setFrameShadow( QFrame::Sunken );
-    searchInfoLine_->setLineWidth( 1 );
     searchInfoLine_->setSizePolicy( QSizePolicy::Minimum, QSizePolicy::Minimum );
     auto searchInfoLineSizePolicy = searchInfoLine_->sizePolicy();
     searchInfoLineSizePolicy.setRetainSizeWhenHidden( false );
@@ -1045,32 +1025,35 @@ void CrawlerWidget::setup()
     searchInfoLine_->setContentsMargins( 2, 2, 2, 2 );
 
     matchCaseButton_ = new QToolButton();
+    matchCaseButton_->setText( "Aa" );
     matchCaseButton_->setToolTip( tr( "Match case" ) );
     matchCaseButton_->setCheckable( true );
     matchCaseButton_->setFocusPolicy( Qt::NoFocus );
     matchCaseButton_->setContentsMargins( 2, 2, 2, 2 );
 
     useRegexpButton_ = new QToolButton();
+    useRegexpButton_->setText( ".*" );
     useRegexpButton_->setToolTip( tr( "Use regex" ) );
     useRegexpButton_->setCheckable( true );
     useRegexpButton_->setFocusPolicy( Qt::NoFocus );
     useRegexpButton_->setContentsMargins( 2, 2, 2, 2 );
 
     inverseButton_ = new QToolButton();
+    inverseButton_->setText( "NOT" );
     inverseButton_->setToolTip( tr( "Inverse match" ) );
     inverseButton_->setCheckable( true );
     inverseButton_->setFocusPolicy( Qt::NoFocus );
     inverseButton_->setContentsMargins( 2, 2, 2, 2 );
 
     booleanButton_ = new QToolButton();
+    booleanButton_->setText( "AND/OR" );
     booleanButton_->setToolTip( tr( "Enable regular expression logical combining" ) );
     booleanButton_->setCheckable( true );
     booleanButton_->setFocusPolicy( Qt::NoFocus );
     booleanButton_->setContentsMargins( 2, 2, 2, 2 );
 
-    searchRefreshButton_ = new QToolButton();
-    searchRefreshButton_->setToolTip( tr( "Auto-refresh" ) );
-    searchRefreshButton_->setCheckable( true );
+    searchRefreshButton_ = new QCheckBox( tr( "Auto-refresh" ) );
+    searchRefreshButton_->setToolTip( tr( "Update the results as the file grows" ) );
     searchRefreshButton_->setFocusPolicy( Qt::NoFocus );
     searchRefreshButton_->setContentsMargins( 2, 2, 2, 2 );
 
@@ -1100,65 +1083,95 @@ void CrawlerWidget::setup()
     setFocusProxy( searchLineEdit_ );
 
     clearButton_ = new QToolButton();
-    clearButton_->setText( tr( "Clear search text" ) );
+    clearButton_->setToolTip( tr( "Clear search text" ) );
     clearButton_->setAutoRaise( true );
     clearButton_->setContentsMargins( 2, 2, 2, 2 );
 
     searchButton_ = new QToolButton();
+    searchButton_->setObjectName( "searchButton" );
     searchButton_->setText( tr( "Search" ) );
     searchButton_->setAutoRaise( true );
     searchButton_->setContentsMargins( 2, 2, 2, 2 );
 
     keepSearchResultsButton_ = new QToolButton();
     keepSearchResultsButton_->setText( tr( "Keep Results" ) );
+    keepSearchResultsButton_->setToolButtonStyle( Qt::ToolButtonTextBesideIcon );
     keepSearchResultsButton_->setToolTip(
         tr( "Keep these results and show subsequent results in a new window" ) );
     keepSearchResultsButton_->setCheckable( true );
     keepSearchResultsButton_->setContentsMargins( 2, 2, 2, 2 );
 
     stopButton_ = new QToolButton();
+    stopButton_->setObjectName( "stopButton" );
+    stopButton_->setText( tr( "Stop" ) );
     stopButton_->setAutoRaise( true );
     stopButton_->setEnabled( false );
     stopButton_->setVisible( false );
     stopButton_->setContentsMargins( 2, 2, 2, 2 );
 
     predefinedFilters_ = new PredefinedFiltersComboBox( this );
+    predefinedFilters_->setObjectName( "predefinedFilters" );
+
+    // The search field holds the text and everything that changes its meaning
+    auto* searchField = new QFrame;
+    searchField->setObjectName( "searchField" );
+    auto* searchFieldLayout = new QHBoxLayout( searchField );
+    searchFieldLayout->setContentsMargins( 10, 2, 5, 2 );
+    searchFieldLayout->setSpacing( 3 );
+    searchIcon_ = new QLabel;
+    searchFieldLayout->addWidget( searchIcon_ );
+    searchFieldLayout->addWidget( searchLineEdit_, 1 );
+    searchFieldLayout->addWidget( clearButton_ );
+    searchFieldLayout->addWidget( matchCaseButton_ );
+    searchFieldLayout->addWidget( useRegexpButton_ );
+    searchFieldLayout->addWidget( inverseButton_ );
+    searchFieldLayout->addWidget( booleanButton_ );
 
     auto* searchLineLayout = new QHBoxLayout;
-    searchLineLayout->setContentsMargins( 2, 2, 2, 2 );
-
-    searchLineLayout->addWidget( visibilityBox_ );
-    searchLineLayout->addWidget( matchCaseButton_ );
-    searchLineLayout->addWidget( useRegexpButton_ );
-    searchLineLayout->addWidget( inverseButton_ );
-    searchLineLayout->addWidget( booleanButton_ );
-    searchLineLayout->addWidget( searchRefreshButton_ );
+    searchLineLayout->setSpacing( 8 );
+    searchLineLayout->addWidget( searchField, 1 );
     searchLineLayout->addWidget( predefinedFilters_ );
-    searchLineLayout->addWidget( searchLineEdit_ );
-    searchLineLayout->addWidget( clearButton_ );
     searchLineLayout->addWidget( searchButton_ );
-    searchLineLayout->addWidget( keepSearchResultsButton_ );
     searchLineLayout->addWidget( stopButton_ );
-    searchLineLayout->addWidget( searchInfoLine_ );
+
+    auto* searchOptionsLayout = new QHBoxLayout;
+    searchOptionsLayout->setSpacing( 14 );
+    searchOptionsLayout->addWidget( visibilityBox_ );
+    searchOptionsLayout->addWidget( searchInfoLine_ );
+    searchOptionsLayout->addStretch();
+    searchOptionsLayout->addWidget( searchRefreshButton_ );
+
+    auto* searchPanel = new QFrame;
+    searchPanel->setObjectName( "searchPanel" );
+    auto* searchPanelLayout = new QVBoxLayout( searchPanel );
+    searchPanelLayout->setContentsMargins( 14, 10, 14, 8 );
+    searchPanelLayout->setSpacing( 8 );
+    searchPanelLayout->addLayout( searchLineLayout );
+    searchPanelLayout->addLayout( searchOptionsLayout );
+
+    auto& config = Configuration::get();
 
     // Construct the bottom window
     tabbedFilteredView_ = new QTabWidget;
-    tabbedFilteredView_->setTabsClosable( true );
-    tabbedFilteredView_->addTab( filteredView_, "" );
-    tabbedFilteredView_->setDocumentMode( true );
-    tabbedFilteredView_->setTabBarAutoHide( true );
+    tabbedFilteredView_->addTab( filteredView_, tr( "Results" ) );
+    // Document mode draws a line above the corner button, which the modern styles do not need
+    tabbedFilteredView_->setDocumentMode( !StyleManager::isModernStyle( config.style() ) );
+    tabbedFilteredView_->tabBar()->setExpanding( false );
+    tabbedFilteredView_->tabBar()->setFocusPolicy( Qt::NoFocus );
+    tabbedFilteredView_->setCornerWidget( keepSearchResultsButton_ );
+    updateFilteredViewTabs();
 
     auto* bottomMainLayout = new QVBoxLayout;
-    bottomMainLayout->addLayout( searchLineLayout );
+    bottomMainLayout->addWidget( searchPanel );
     bottomMainLayout->addWidget( tabbedFilteredView_ );
-    bottomMainLayout->setContentsMargins( 2, 2, 2, 2 );
+    bottomMainLayout->setContentsMargins( 0, 0, 0, 0 );
+    bottomMainLayout->setSpacing( 0 );
     bottomWindow->setLayout( bottomMainLayout );
 
     addWidget( logMainView_ );
     addWidget( bottomWindow );
 
     // Default search checkboxes
-    auto& config = Configuration::get();
     searchRefreshButton_->setChecked( config.isSearchAutoRefreshDefault() );
     matchCaseButton_->setChecked( !config.isSearchIgnoreCaseDefault() );
     useRegexpButton_->setChecked( config.mainRegexpType() == SearchRegexpType::ExtendedRegexp );
@@ -1200,7 +1213,7 @@ void CrawlerWidget::setup()
     connect( stopButton_, &QToolButton::clicked, this, &CrawlerWidget::stopSearch );
     connect( clearButton_, &QToolButton::clicked, searchLineEdit_, &QComboBox::clearEditText );
 
-    connect( visibilityBox_, QOverload<int>::of( &QComboBox::currentIndexChanged ), this,
+    connect( visibilityBox_, &SegmentedControl::currentIndexChanged, this,
              &CrawlerWidget::changeFilteredViewVisibility );
 
     connect( logMainView_, &LogMainView::newSelection,
@@ -1319,6 +1332,11 @@ void CrawlerWidget::changeFilteredView( int tabIndex )
 
 void CrawlerWidget::closeFilteredView( int tabIndex )
 {
+    // The last results have to stay, there is always a current filtered view
+    if ( tabbedFilteredView_->count() <= 1 ) {
+        return;
+    }
+
     auto* tabFilteredView = tabbedFilteredView_->widget( tabIndex );
     connect( tabFilteredView, &QObject::destroyed, this, &CrawlerWidget::filteredViewDestroyed );
     tabFilteredView->deleteLater();
@@ -1327,6 +1345,13 @@ void CrawlerWidget::closeFilteredView( int tabIndex )
 void CrawlerWidget::filteredViewDestroyed( QObject* view )
 {
     filteredViewsData_.erase( qobject_cast<FilteredView*>( view ) );
+    // The tab is still there at this point
+    dispatchToObject( [ this ] { updateFilteredViewTabs(); }, this );
+}
+
+void CrawlerWidget::updateFilteredViewTabs()
+{
+    tabbedFilteredView_->setTabsClosable( tabbedFilteredView_->count() > 1 );
 }
 
 void CrawlerWidget::saveSplitterSizes() const
@@ -1545,15 +1570,9 @@ void CrawlerWidget::registerShortcuts()
 
 void CrawlerWidget::loadIcons()
 {
-    searchRefreshButton_->setIcon( iconLoader_.load( "icons8-search-refresh" ) );
-    useRegexpButton_->setIcon( iconLoader_.load( "regex" ) );
-    inverseButton_->setIcon( iconLoader_.load( "icons8-not-equal" ) );
-    booleanButton_->setIcon( iconLoader_.load( "icons8-venn-diagram" ) );
+    searchIcon_->setPixmap( iconLoader_.load( "icons8-search" ).pixmap( 16, 16 ) );
     clearButton_->setIcon( iconLoader_.load( "icons8-delete" ) );
-    searchButton_->setIcon( iconLoader_.load( "icons8-search" ) );
     keepSearchResultsButton_->setIcon( iconLoader_.load( "icons8-lock" ) );
-    matchCaseButton_->setIcon( iconLoader_.load( "icons8-font-size" ) );
-    stopButton_->setIcon( iconLoader_.load( "icons8-close-window" ) );
 }
 
 // Create a new search using the text passed, replace the currently

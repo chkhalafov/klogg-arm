@@ -261,6 +261,8 @@ void Configuration::retrieveFromStorage( QSettings& settings )
         = settings.value( "net.verifySslPeers", DefaultConfiguration.verifySslPeers_ ).toBool();
 
     // View settings
+    sidebarVisible_
+        = settings.value( "view.sidebarVisible", DefaultConfiguration.sidebarVisible_ ).toBool();
     overviewVisible_
         = settings.value( "view.overviewVisible", DefaultConfiguration.overviewVisible_ ).toBool();
     lineNumbersVisibleInMain_ = settings
@@ -282,6 +284,10 @@ void Configuration::retrieveFromStorage( QSettings& settings )
     useTextWrap_ = settings.value( "view.textWrap", DefaultConfiguration.useTextWrap() ).toBool();
 
     style_ = settings.value( "view.style", DefaultConfiguration.style_ ).toString();
+
+    if ( !settings.value( "view.modernStyleMigrated", false ).toBool() ) {
+        style_ = StyleManager::migrateStyle( style_ );
+    }
 
     auto styles = StyleManager::availableStyles();
     if ( !styles.contains( style_ ) ) {
@@ -406,10 +412,12 @@ void Configuration::saveToStorage( QSettings& settings ) const
     settings.setValue( "net.verifySslPeers", verifySslPeers_ );
 
     settings.setValue( "view.overviewVisible", overviewVisible_ );
+    settings.setValue( "view.sidebarVisible", sidebarVisible_ );
     settings.setValue( "view.lineNumbersVisibleInMain", lineNumbersVisibleInMain_ );
     settings.setValue( "view.lineNumbersVisibleInFiltered", lineNumbersVisibleInFiltered_ );
     settings.setValue( "view.minimizeToTray", minimizeToTray_ );
     settings.setValue( "view.style", style_ );
+    settings.setValue( "view.modernStyleMigrated", true );
     settings.setValue( "view.language", language_ );
     settings.setValue( "view.textWrap", useTextWrap_ );
 

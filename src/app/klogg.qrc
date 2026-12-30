@@ -30,6 +30,39 @@
     <file>images/icons8-star-filled-16.png</file>
     <file>images/icons8-up-16.png</file>
     <file>images/icons8-venn-diagram-16.png</file>
+    <file>images/modern/check-dark.png</file>
+    <file>images/modern/check-dark@2x.png</file>
+    <file>images/modern/check-light.png</file>
+    <file>images/modern/check-light@2x.png</file>
+    <file>images/modern/chevron-dark.png</file>
+    <file>images/modern/chevron-dark@2x.png</file>
+    <file>images/modern/chevron-light.png</file>
+    <file>images/modern/chevron-light@2x.png</file>
+    <file>images/modern/clipboard.png</file>
+    <file>images/modern/clock.png</file>
+    <file>images/modern/close-dark.png</file>
+    <file>images/modern/close-dark@2x.png</file>
+    <file>images/modern/close-light.png</file>
+    <file>images/modern/close-light@2x.png</file>
+    <file>images/modern/icons8-close-window.png</file>
+    <file>images/modern/icons8-create.png</file>
+    <file>images/modern/icons8-delete.png</file>
+    <file>images/modern/icons8-down-arrow.png</file>
+    <file>images/modern/icons8-fast-forward.png</file>
+    <file>images/modern/icons8-lock.png</file>
+    <file>images/modern/icons8-minus.png</file>
+    <file>images/modern/icons8-open-file.png</file>
+    <file>images/modern/icons8-plus.png</file>
+    <file>images/modern/icons8-restore-page.png</file>
+    <file>images/modern/icons8-search.png</file>
+    <file>images/modern/icons8-star-filled.png</file>
+    <file>images/modern/icons8-star.png</file>
+    <file>images/modern/icons8-up.png</file>
+    <file>images/modern/link.png</file>
+    <file>images/modern/more.png</file>
+    <file>images/modern/olddata_icon.png</file>
+    <file>images/modern/pen.png</file>
+    <file>images/modern/sidebar.png</file>
     <file>images/newdata_icon.png</file>
     <file>images/newdata_icon@2x.png</file>
     <file>images/newfiltered_icon.png</file>

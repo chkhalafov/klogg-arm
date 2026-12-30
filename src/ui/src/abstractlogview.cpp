@@ -94,6 +94,7 @@
 #include "quickfindpattern.h"
 #include "regularexpressionpattern.h"
 #include "shortcuts.h"
+#include "theme.h"
 
 #ifdef Q_OS_WIN
 
@@ -405,6 +406,7 @@ AbstractLogView::AbstractLogView( const AbstractLogData* newLogData,
     , pixmapFontMetrics_( this->font() )
 {
     setViewport( nullptr );
+    setFrameShape( QFrame::NoFrame );
 
     useTextWrap_ = Configuration::get().useTextWrap();
 
@@ -1641,8 +1643,8 @@ void AbstractLogView::updateDisplaySize()
     LOG_DEBUG << "height()=" << height();
 
     if ( overviewWidget_ )
-        overviewWidget_->setGeometry( viewport()->width() + 2, 1, OverviewWidth - 1,
-                                      viewport()->height() );
+        overviewWidget_->setGeometry( viewport()->geometry().right() + 1, viewport()->y(),
+                                      OverviewWidth, viewport()->height() );
 
     // Our text area cache is now invalid
     textAreaCache_.invalid_ = true;
@@ -2219,15 +2221,15 @@ void AbstractLogView::drawTextArea( QPaintDevice* paintDevice )
     const auto& quickHighlighters = HighlighterSetCollection::get().quickHighlighters();
     QColor foreColor, backColor;
 
-    static const QBrush normalBulletBrush = QBrush( Qt::white );
-    static const QBrush matchBulletBrush = QBrush( Qt::red );
-    static const QBrush markBrush = QBrush( "dodgerblue" );
-    static const QBrush markedMatchBrush = QBrush( "violet" );
+    const auto& colors = ThemeColors::current();
+    const auto currentLineColor = ThemeColors::blend( palette.color( QPalette::Base ),
+                                                      palette.color( QPalette::Highlight ), 0.45 );
 
     static constexpr int SeparatorWidth = 1;
-    static constexpr int BulletAreaWidth = 11;
+    static constexpr int BulletAreaWidth = 20;
     static constexpr int ContentMarginWidth = 1;
     static constexpr int LineNumberPadding = 3;
+    static constexpr int LineNumberMargin = 10;
 
     // First check the lines to be drawn are within range (might not be the case if
     // the file has just changed)
@@ -2245,11 +2247,7 @@ void AbstractLogView::drawTextArea( QPaintDevice* paintDevice )
     LOG_DEBUG << "Height: " << paintDeviceHeight;
 
     painter->fillRect( 0, 0, paintDeviceWidth, paintDeviceHeight,
-                       palette.color( QPalette::Window ) );
-
-    // First draw the bullet left margin
-    painter->setPen( palette.color( QPalette::Text ) );
-    painter->fillRect( 0, 0, BulletAreaWidth, paintDeviceHeight, Qt::darkGray );
+                       palette.color( QPalette::Base ) );
 
     // Column at which the content should start (pixels)
     int contentStartPosX = BulletAreaWidth + SeparatorWidth;
@@ -2264,27 +2262,12 @@ void AbstractLogView::drawTextArea( QPaintDevice* paintDevice )
     int lineNumberAreaStartX = 0;
     if ( lineNumbersVisible_ ) {
         const auto lineNumberWidth = charWidth_ * nbDigitsInLineNumber;
-        const auto lineNumberAreaWidth = 2 * LineNumberPadding + lineNumberWidth;
+        const auto lineNumberAreaWidth = 2 * LineNumberPadding + lineNumberWidth + LineNumberMargin;
         lineNumberAreaStartX = contentStartPosX;
-
-        painter->setPen( palette.color( QPalette::Text ) );
-        painter->fillRect( contentStartPosX - SeparatorWidth, 0,
-                           lineNumberAreaWidth + SeparatorWidth, paintDeviceHeight, Qt::darkGray );
-
-        painter->drawLine( contentStartPosX + lineNumberAreaWidth - SeparatorWidth, 0,
-                           contentStartPosX + lineNumberAreaWidth - SeparatorWidth,
-                           paintDeviceHeight );
 
         // Update for drawing the actual text
         contentStartPosX += lineNumberAreaWidth;
     }
-    else {
-        painter->fillRect( contentStartPosX - SeparatorWidth, 0, SeparatorWidth + 1,
-                           paintDeviceHeight, palette.color( QPalette::Disabled, QPalette::Text ) );
-        // contentStartPosX += SEPARATOR_WIDTH;
-    }
-
-    painter->drawLine( BulletAreaWidth, 0, BulletAreaWidth, paintDeviceHeight - 1 );
 
     // This is the total width of the 'margin' (including line number if any)
     // used for mouse calculation etc...
@@ -2375,6 +2358,9 @@ void AbstractLogView::drawTextArea( QPaintDevice* paintDevice )
                     // color applies to whole line
                     foreColor = highlighterMatches.front().foreColor();
                     backColor = highlighterMatches.front().backColor();
+                }
+                else if ( selection_.isLineSelected( lineNumber ) ) {
+                    backColor = currentLineColor;
                 }
 
                 if ( patternHighlight ) {
@@ -2507,7 +2493,10 @@ void AbstractLogView::drawTextArea( QPaintDevice* paintDevice )
 
         if ( ( selection_.isLineSelected( lineNumber ) && selection_.isSingleLine() )
              || selection_.getPortionForLine( lineNumber ).isValid() ) {
-            auto selectionPen = QPen( palette.color( QPalette::Highlight ) );
+            // Subtle on the current line color, visible on the colors of highlighters
+            auto selectionPen = QPen( backColor == currentLineColor
+                                          ? palette.color( QPalette::Highlight )
+                                          : colors.accent );
             selectionPen.setWidth( 1 );
             painter->setPen( selectionPen );
             painter->drawLine( xPos - ContentMarginWidth + 1, yPos, viewport()->width(), yPos );
@@ -2516,48 +2505,43 @@ void AbstractLogView::drawTextArea( QPaintDevice* paintDevice )
         }
 
         // Then draw the bullet
-        painter->setPen( Qt::black );
-        const int circleSize = 3;
-        const int arrowHeight = 4;
         const int middleXLine = BulletAreaWidth / 2;
         const int middleYLine = yPos + ( fontHeight / 2 );
 
         using LineTypeFlags = AbstractLogData::LineTypeFlags;
         const auto currentLineType = lineType( lineNumber );
+        painter->save();
+        painter->setRenderHint( QPainter::Antialiasing );
+        painter->setPen( Qt::NoPen );
         if ( currentLineType.testFlag( LineTypeFlags::Mark ) ) {
-            // A pretty arrow if the line is marked
-            const QPointF points[ 7 ] = {
-                QPointF( 1, middleYLine - 2 ),
-                QPointF( middleXLine, middleYLine - 2 ),
-                QPointF( middleXLine, middleYLine - arrowHeight ),
-                QPointF( BulletAreaWidth - 1, middleYLine ),
-                QPointF( middleXLine, middleYLine + arrowHeight ),
-                QPointF( middleXLine, middleYLine + 2 ),
-                QPointF( 1, middleYLine + 2 ),
+            // A bookmark if the line is marked, in the color of matches if it matches too
+            static constexpr qreal HalfWidth = 3.5;
+            static constexpr qreal HalfHeight = 5;
+            const auto center = QPointF( middleXLine, middleYLine );
+            const QPointF points[ 5 ] = {
+                center + QPointF( -HalfWidth, -HalfHeight ),
+                center + QPointF( HalfWidth, -HalfHeight ),
+                center + QPointF( HalfWidth, HalfHeight ),
+                center + QPointF( 0, HalfHeight - 3 ),
+                center + QPointF( -HalfWidth, HalfHeight ),
             };
 
-            painter->setBrush( currentLineType.testFlag( LineTypeFlags::Match ) ? markedMatchBrush
-                                                                                : markBrush );
-            painter->drawPolygon( points, 7 );
+            painter->setBrush( currentLineType.testFlag( LineTypeFlags::Match ) ? colors.match
+                                                                                : colors.accent );
+            painter->drawPolygon( points, 5 );
         }
-        else {
-            // For pretty circles
-            painter->setRenderHint( QPainter::Antialiasing );
-
-            QBrush brush = normalBulletBrush;
-            if ( currentLineType.testFlag( LineTypeFlags::Match ) )
-                brush = matchBulletBrush;
-            painter->setBrush( brush );
-            painter->drawEllipse( middleXLine - circleSize, middleYLine - circleSize,
-                                  circleSize * 2, circleSize * 2 );
+        else if ( currentLineType.testFlag( LineTypeFlags::Match ) ) {
+            painter->setBrush( colors.match );
+            painter->drawEllipse( QPointF( middleXLine, middleYLine ), 3, 3 );
         }
+        painter->restore();
 
         // Draw the line number
         if ( lineNumbersVisible_ ) {
             static const QString lineNumberFormat( "%1" );
             const QString& lineNumberStr = lineNumberFormat.arg(
                 displayLineNumber( lineNumber ).get(), nbDigitsInLineNumber );
-            painter->setPen( Qt::white );
+            painter->setPen( colors.mutedText );
             painter->drawText( lineNumberAreaStartX + LineNumberPadding, yPos + fontAscent,
                                lineNumberStr );
         }

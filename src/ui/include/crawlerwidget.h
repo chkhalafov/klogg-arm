@@ -67,6 +67,7 @@
 #include "viewinterface.h"
 
 class InfoLine;
+class SegmentedControl;
 class QuickFindPattern;
 class SavedSearches;
 class QStandardItemModel;
@@ -332,6 +333,7 @@ class CrawlerWidget : public QSplitter,
     void changeDataStatus( DataStatus status );
     void updateEncoding();
     void changeTopViewSize( int32_t delta );
+    void updateFilteredViewTabs();
     void updatePredefinedFiltersWidget();
 
     // Reload predefined filters after changing settings
@@ -373,7 +375,7 @@ class CrawlerWidget : public QSplitter,
 
     OverviewWidget* overviewWidget_;
 
-    QComboBox* visibilityBox_;
+    SegmentedControl* visibilityBox_;
     QStandardItemModel* visibilityModel_;
 
     PredefinedFiltersComboBox* predefinedFilters_;
@@ -382,6 +384,7 @@ class CrawlerWidget : public QSplitter,
     QMenu* searchLineContextMenu_;
     QCompleter* searchLineCompleter_;
 
+    QLabel* searchIcon_;
     InfoLine* searchInfoLine_;
 
     QToolButton* clearButton_;
@@ -393,7 +396,7 @@ class CrawlerWidget : public QSplitter,
     QToolButton* useRegexpButton_;
     QToolButton* inverseButton_;
     QToolButton* booleanButton_;
-    QToolButton* searchRefreshButton_;
+    QCheckBox* searchRefreshButton_;
 
     std::map<QString, QShortcut*> shortcuts_;
 

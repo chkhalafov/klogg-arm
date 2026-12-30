@@ -71,6 +71,19 @@ class TabbedCrawlerWidget : public QTabWidget {
 
     void removeCrawler( int index );
 
+    // Hide the tab bar even with several files open,
+    // for when the files are listed somewhere else
+    void setTabBarSuppressed( bool isSuppressed );
+
+    DataStatus tabDataStatus( int index ) const;
+    QString tabPathAt( int index ) const;
+
+    void showContextMenu( int tab, QPoint globalPoint );
+
+  Q_SIGNALS:
+    // Files were opened, closed, renamed, moved or got new data
+    void tabsChanged();
+
   protected:
     void keyPressEvent( QKeyEvent* event ) override;
     void mouseReleaseEvent( QMouseEvent* event ) override;
@@ -78,7 +91,7 @@ class TabbedCrawlerWidget : public QTabWidget {
 
   private:
     void addTabBarItem( int index, const QString& fileName );
-    QString tabPathAt( int index ) const;
+    void updateTabBarVisibility();
 
     // Set the data status (icon) for the tab number 'index'
     void setTabDataStatus( int index, DataStatus status );
@@ -86,13 +99,12 @@ class TabbedCrawlerWidget : public QTabWidget {
     void loadIcons();
     void updateIcon( int index );
 
-  private Q_SLOTS:
-    void showContextMenu( int tab, QPoint globalPoint );
-
   private:
     QIcon olddata_icon_;
     QIcon newdata_icon_;
     QIcon newfiltered_icon_;
+
+    bool isTabBarSuppressed_ = false;
 
     CrawlerTabBar myTabBar_;
 };

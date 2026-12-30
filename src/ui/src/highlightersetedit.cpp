@@ -37,6 +37,9 @@
  */
 
 #include <QColorDialog>
+#include <QFontDatabase>
+#include <QPainter>
+#include <QStyledItemDelegate>
 #include <QTimer>
 
 #include <utility>
@@ -48,6 +51,7 @@
 #include "dispatch_to.h"
 #include "iconloader.h"
 #include "log.h"
+#include "theme.h"
 
 namespace {
 static constexpr QLatin1String DEFAULT_PATTERN = QLatin1String( "New Highlighter", 15 );
@@ -56,6 +60,76 @@ static constexpr bool DEFAULT_ONLY_MATCH = false;
 
 static const QColor DEFAULT_FORE_COLOUR( "#000000" );
 static const QColor DEFAULT_BACK_COLOUR( "#FFFFFF" );
+
+constexpr int OnlyMatchRole = Qt::UserRole;
+
+void updateItem( QListWidgetItem* item, const Highlighter& highlighter )
+{
+    item->setText( highlighter.pattern() );
+    item->setForeground( QBrush( highlighter.foreColor() ) );
+    item->setBackground( QBrush( highlighter.backColor() ) );
+    item->setData( OnlyMatchRole, highlighter.highlightOnlyMatch() );
+}
+
+// Shows the pattern, what it applies to, and a sample of its colors
+class HighlighterDelegate : public QStyledItemDelegate {
+    Q_DECLARE_TR_FUNCTIONS( HighlighterDelegate )
+
+  public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    QSize sizeHint( const QStyleOptionViewItem& option, const QModelIndex& index ) const override
+    {
+        return { QStyledItemDelegate::sizeHint( option, index ).width(),
+                 option.fontMetrics.height() + 16 };
+    }
+
+    void paint( QPainter* painter, const QStyleOptionViewItem& option,
+                const QModelIndex& index ) const override
+    {
+        const auto& colors = ThemeColors::current();
+        const auto sample = tr( "Sample" );
+        const auto scope
+            = index.data( OnlyMatchRole ).toBool() ? tr( "Match only" ) : tr( "Whole line" );
+        const auto& metrics = option.fontMetrics;
+
+        painter->save();
+        painter->setRenderHint( QPainter::Antialiasing );
+        if ( option.state.testFlag( QStyle::State_Selected ) ) {
+            painter->fillRect( option.rect, colors.accentSoft );
+        }
+
+        auto content = option.rect.adjusted( 12, 0, -10, 0 );
+
+        QRect sampleRect( 0, 0, metrics.horizontalAdvance( sample ) + 18, metrics.height() + 4 );
+        sampleRect.moveCenter( content.center() );
+        sampleRect.moveRight( content.right() );
+        painter->setPen( colors.line );
+        painter->setBrush( qvariant_cast<QBrush>( index.data( Qt::BackgroundRole ) ) );
+        painter->drawRoundedRect( QRectF( sampleRect ).adjusted( 0.5, 0.5, -0.5, -0.5 ), 5, 5 );
+        painter->setFont( option.font );
+        painter->setPen( qvariant_cast<QBrush>( index.data( Qt::ForegroundRole ) ).color() );
+        painter->drawText( sampleRect, Qt::AlignCenter, sample );
+        content.setRight( sampleRect.left() - 14 );
+
+        const auto scopeWidth = std::max( metrics.horizontalAdvance( tr( "Match only" ) ),
+                                          metrics.horizontalAdvance( tr( "Whole line" ) ) );
+        painter->setPen( colors.mutedText );
+        painter->drawText( QRect( content.right() - scopeWidth, content.top(), scopeWidth + 1,
+                                  content.height() ),
+                           Qt::AlignLeft | Qt::AlignVCenter, scope );
+        content.setRight( content.right() - scopeWidth - 14 );
+
+        const auto patternFont = QFontDatabase::systemFont( QFontDatabase::FixedFont );
+        painter->setFont( patternFont );
+        painter->setPen( colors.text );
+        painter->drawText( content, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine,
+                           QFontMetrics( patternFont )
+                               .elidedText( index.data().toString(), Qt::ElideRight,
+                                            content.width() ) );
+        painter->restore();
+    }
+};
 } // namespace
 
 // Construct the box, including a copy of the global highlighterSet
@@ -71,6 +145,8 @@ HighlighterSetEdit::HighlighterSetEdit( QWidget* parent )
                                this );
     highlighterEdit_->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding );
     highlighterLayout->addWidget( highlighterEdit_ );
+
+    highlighterListWidget->setItemDelegate( new HighlighterDelegate( this ) );
 
     connect( nameEdit, &QLineEdit::textEdited, this, &HighlighterSetEdit::setName );
 
@@ -153,7 +229,9 @@ void HighlighterSetEdit::addHighlighter()
                                                           DEFAULT_BACK_COLOUR ) );
 
     // Add and select the newly created highlighter
-    highlighterListWidget->addItem( DEFAULT_PATTERN );
+    auto* newItem = new QListWidgetItem();
+    updateItem( newItem, highlighterSet_.highlighterList_.back() );
+    highlighterListWidget->addItem( newItem );
 
     setCurrentRow( highlighterListWidget->count() - 1 );
 
@@ -269,11 +347,7 @@ void HighlighterSetEdit::updateHighlighterProperties()
         currentHighlighter = highlighterEdit_->highlighter();
 
         // Update the entry in the highlighterList widget
-        highlighterListWidget->currentItem()->setText( currentHighlighter.pattern() );
-        highlighterListWidget->currentItem()->setForeground(
-            QBrush( currentHighlighter.foreColor() ) );
-        highlighterListWidget->currentItem()->setBackground(
-            QBrush( currentHighlighter.backColor() ) );
+        updateItem( highlighterListWidget->currentItem(), currentHighlighter );
 
         Q_EMIT changed();
     }
@@ -283,10 +357,9 @@ void HighlighterSetEdit::populateHighlighterList()
 {
     highlighterListWidget->clear();
     for ( const Highlighter& highlighter : klogg::as_const( highlighterSet_.highlighterList_ ) ) {
-        auto* new_item = new QListWidgetItem( highlighter.pattern() );
+        auto* new_item = new QListWidgetItem();
         // new_item->setFlags( Qt::ItemIsSelectable | Qt::ItemIsEditable | Qt::ItemIsEnabled );
-        new_item->setForeground( QBrush( highlighter.foreColor() ) );
-        new_item->setBackground( QBrush( highlighter.backColor() ) );
+        updateItem( new_item, highlighter );
         highlighterListWidget->addItem( new_item );
     }
 }

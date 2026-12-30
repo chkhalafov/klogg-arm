@@ -99,7 +99,7 @@ if Hyperscan can't handle the search pattern. However, in this case search will 
 
 *klogg* provides several options for opening files:
 
-* using dedicated open file item in `File` menu or toolbar
+* using dedicated open file item in `File` menu or in the sidebar
 * dragging files from the file manager
 * downloading files from a provided url
 * providing one or many files via the command line
@@ -330,7 +330,8 @@ to zoom in/out.
 #### Style
 
 Qt usually comes with several options for drawing application widgets.
-By default, *klogg* uses a style that matches current operating systems.
+By default, *klogg* uses the Modern style, which follows the light or dark appearance
+of the operating system. Modern Light and Modern Dark always look the same.
 Other styles can be chosen from the dropdown menu.
 
 *klogg* will try to respect current display manager theme and to

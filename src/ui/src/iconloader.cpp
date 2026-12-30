@@ -15,15 +15,73 @@
 #include <QFile>
 #include <QPainter>
 #include <QPixmap>
+#include <QIconEngine>
 #include <QStyleOption>
 #include <QWidget>
 
 #include "iconloader.h"
 #include "log.h"
+#include "theme.h"
 
+#include <algorithm>
 #include <array>
 
 constexpr std::array<int, 8> IconSizes{ 0, 16 };
+
+namespace {
+
+// Paints a black glyph in the colors of the theme, sharp at any scale factor
+class GlyphIconEngine : public QIconEngine {
+  public:
+    GlyphIconEngine( QImage glyph, const ThemeColors& colors )
+        : glyph_( std::move( glyph ) )
+        , colors_( colors )
+    {
+    }
+
+    void paint( QPainter* painter, const QRect& rect, QIcon::Mode mode,
+                QIcon::State state ) override
+    {
+        auto color = state == QIcon::On ? colors_.accent : colors_.mutedText;
+        if ( mode == QIcon::Disabled ) {
+            color.setAlphaF( 0.4F );
+        }
+
+        const auto side = std::min( rect.width(), rect.height() );
+        QRect target( 0, 0, side, side );
+        target.moveCenter( rect.center() );
+
+        const auto size = target.size() * painter->device()->devicePixelRatioF();
+        auto image = glyph_.scaled( size, Qt::KeepAspectRatio, Qt::SmoothTransformation )
+                         .convertToFormat( QImage::Format_ARGB32_Premultiplied );
+        {
+            QPainter tint( &image );
+            tint.setCompositionMode( QPainter::CompositionMode_SourceIn );
+            tint.fillRect( image.rect(), color );
+        }
+        painter->drawImage( target, image );
+    }
+
+    QPixmap pixmap( const QSize& size, QIcon::Mode mode, QIcon::State state ) override
+    {
+        QPixmap result( size );
+        result.fill( Qt::transparent );
+        QPainter painter( &result );
+        paint( &painter, QRect( {}, size ), mode, state );
+        return result;
+    }
+
+    QIconEngine* clone() const override
+    {
+        return new GlyphIconEngine( *this );
+    }
+
+  private:
+    QImage glyph_;
+    ThemeColors colors_;
+};
+
+} // namespace
 
 IconLoader::IconLoader( QWidget* widget )
     : widget_{ widget }
@@ -32,6 +90,16 @@ IconLoader::IconLoader( QWidget* widget )
 
 QIcon IconLoader::load( QString name )
 {
+    auto glyphName = name;
+    if ( glyphName.endsWith( QLatin1String( "-16" ) ) ) {
+        glyphName.chop( 3 );
+    }
+    QImage glyph( QString( ":/images/modern/%1.png" ).arg( glyphName ) );
+    if ( !glyph.isNull() ) {
+        return QIcon( new GlyphIconEngine( std::move( glyph ),
+                                           ThemeColors::current() ) );
+    }
+
     QIcon icon;
     for ( int sz : IconSizes ) {
         QPixmap pmap( loadPixmap( name, sz ) );
