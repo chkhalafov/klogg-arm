@@ -233,7 +233,9 @@ SCENARIO( "Chat with an agent", "[assistant]" )
         REQUIRE( panel.copy() );
         THEN( "It is in the clipboard" )
         {
-            REQUIRE( QApplication::clipboard()->text().trimmed() == "You said hello." );
+            // Old Qt versions show the plain markdown
+            const auto text = QApplication::clipboard()->text().remove( '*' ).trimmed();
+            REQUIRE( text == "You said hello." );
         }
     }
 
