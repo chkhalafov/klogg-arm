@@ -37,6 +37,8 @@ add_library(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/filesidebar.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/segmentedcontrol.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/startpage.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/assistanthistory.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/assistantoptions.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/assistantpanel.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/assistantsettingsdialog.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/windowlogtools.h
@@ -93,6 +95,8 @@ add_library(
   ${CMAKE_CURRENT_SOURCE_DIR}/src/filesidebar.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/segmentedcontrol.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/startpage.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/assistanthistory.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/assistantoptions.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/assistantpanel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/assistantsettingsdialog.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/windowlogtools.cpp

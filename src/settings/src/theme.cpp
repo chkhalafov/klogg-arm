@@ -179,6 +179,13 @@ QSplitter::handle { background: @line; }
 #assistantCard { background: @control; border: 1px solid @line; border-radius: 10px; }
 #assistantInput { background: @control; border: 1px solid @muted; border-radius: 10px; }
 #assistantInput QPlainTextEdit { background: transparent; border: 0; }
+#assistantOption { color: @muted; padding: 4px 6px; }
+#assistantOption[warning="true"] { color: @error; }
+#assistantOption:disabled { color: @muted; }
+#assistantChoice { background: transparent; border: 0; padding: 0; min-height: 0; text-align: left; }
+#assistantChoice:hover { background: @hover; }
+#assistantChoice:checked { background: @soft; }
+#assistantChoiceName { font-weight: 600; }
 #assistantInput QComboBox { background: transparent; border: 0; color: @muted; padding: 3px 2px; }
 #assistantToggle:checked { background: transparent; }
 #assistantToggle:hover { background: @hover; }

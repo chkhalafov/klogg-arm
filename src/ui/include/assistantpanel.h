@@ -32,7 +32,8 @@
 class LogToolsContext;
 class LogToolsServer;
 class QAction;
-class QComboBox;
+class AssistantHistory;
+class AssistantOptions;
 class QLabel;
 class QPlainTextEdit;
 class QScrollArea;
@@ -125,7 +126,15 @@ class AssistantPanel : public QFrame {
     void stopLogin();
     void logIn( const QJsonObject& method );
     void runLogin( const QStringList& command );
-    void showModels( const QJsonArray& options );
+    void openChat( const QString& id );
+    void clearChat();
+    QJsonArray mcpServers();
+    void showQuestion( const QString& text );
+    void showOptions( const QJsonArray& options );
+    void rememberOption( const QJsonObject& option, const QString& value );
+    // Brings back what the user has chosen earlier. True if that needs an answer first.
+    bool restoreOption( const QJsonArray& options );
+    void showHistory( bool isShown );
     void openLink( const QUrl& url );
     void decide( size_t permission, const QString& optionId, const QString& decision );
 
@@ -135,13 +144,14 @@ class AssistantPanel : public QFrame {
     QStringList agentCommand_;
 
     QLabel* title_;
-    QComboBox* models_;
-    QString modelOptionId_;
+    AssistantOptions* options_;
     QToolButton* signOutButton_;
+    QToolButton* historyButton_;
     QToolButton* newChatButton_;
     QToolButton* settingsButton_;
     QScrollArea* scrollArea_;
     QVBoxLayout* chatLayout_;
+    AssistantHistory* history_;
     QLabel* intro_;
     QPushButton* signInButton_;
     QLabel* status_;
@@ -159,6 +169,10 @@ class AssistantPanel : public QFrame {
     bool isSigningOut_ = false;
     QString pendingText_;
     bool isFirstPrompt_ = true;
+    bool isHistoryShown_ = false;
+    // Options which were brought back in this chat already
+    QStringList restoredOptions_;
+    bool hasOptions_ = false;
     bool isAtEnd_ = true;
 };
 

@@ -46,6 +46,7 @@
 #include <qcolor.h>
 #include <string>
 #include <string_view>
+#include <QVariantMap>
 
 #include "persistable.h"
 
@@ -292,6 +293,17 @@ class Configuration final : public Persistable<Configuration> {
         }
     }
 
+    // Choices such as the model, by the id of the agent and of the option
+    QVariantMap assistantOptions( const QString& agent ) const
+    {
+        return assistantOptions_.value( agent ).toMap();
+    }
+    void setAssistantOptions( const QString& agent, const QVariantMap& options )
+    {
+        assistantOptions_[ agent ] = options;
+    }
+
+    // Only from early versions, the servers are in a file of their own now
     QString assistantMcpServers() const
     {
         return assistantMcpServers_;
@@ -621,6 +633,7 @@ class Configuration final : public Persistable<Configuration> {
     QString assistantAgent_ = "copilot";
     QString assistantCommand_;
     QStringList assistantSignedIn_;
+    QVariantMap assistantOptions_;
     QString assistantMcpServers_;
     bool lineNumbersVisibleInMain_ = false;
     bool lineNumbersVisibleInFiltered_ = true;

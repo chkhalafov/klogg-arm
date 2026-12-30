@@ -33,10 +33,12 @@
 #include <QSignalSpy>
 #include <QTemporaryFile>
 #include <QTest>
+#include <QToolButton>
 
 #include "test_utils.h"
 
 #include "agentcommand.h"
+#include "assistanthistory.h"
 #include "assistantpanel.h"
 #include "configuration.h"
 #include "logdata.h"
@@ -111,12 +113,34 @@ SCENARIO( "MCP servers of the user", "[assistant]" )
     REQUIRE( remote.value( "type" ) == "http" );
     REQUIRE( remote.value( "headers" ).toArray().first().toObject().value( "value" ) == "y" );
 
-    for ( const auto* wrong : { "{", R"({ "x": {} })", R"({ "x": { "command": "no-such-tool" } })",
-                                R"({ "klogg": { "url": "https://example.com" } })" } ) {
-        const auto result = McpServers::parse( wrong, environment );
+    // As VS Code writes it
+    qputenv( "KLOGG_TEST_TOKEN", "secret" );
+    const auto vsCode = McpServers::parse(
+        R"({ // comment
+            "servers": { "remote": { "url": "https://example.com//mcp",
+                                     "headers": { "X": "Bearer ${env:KLOGG_TEST_TOKEN}" }, },
+                         "off": { "disabled": true }, /* the last */ } })",
+        QProcessEnvironment::systemEnvironment() );
+    qunsetenv( "KLOGG_TEST_TOKEN" );
+    REQUIRE( vsCode.error.isEmpty() );
+    REQUIRE( vsCode.servers.size() == 1 );
+    const auto server = vsCode.servers.at( 0 ).toObject();
+    REQUIRE( server.value( "url" ) == "https://example.com//mcp" );
+    REQUIRE( server.value( "headers" ).toArray().first().toObject().value( "value" )
+             == "Bearer secret" );
+
+    // The others still work
+    for ( const auto* wrong :
+          { R"("x": {})", R"("x": { "command": "no-such-tool" })",
+            R"("klogg": { "url": "https://example.com" })", R"("x": { "url": "${input:token}" })" } ) {
+        const auto result = McpServers::parse(
+            QString( R"({ "servers": { %1, "good": { "url": "https://example.com" } } })" )
+                .arg( wrong ),
+            environment );
         REQUIRE( !result.error.isEmpty() );
-        REQUIRE( result.servers.isEmpty() );
+        REQUIRE( result.servers.size() == 1 );
     }
+    REQUIRE( !McpServers::parse( "{", environment ).error.isEmpty() );
 }
 
 SCENARIO( "Log tools for the assistant", "[assistant]" )
@@ -263,6 +287,27 @@ SCENARIO( "Chat with an agent", "[assistant]" )
             REQUIRE( panel.findChildren<AssistantMessage*>().isEmpty() );
             REQUIRE( findButton( panel, "Sign in to Custom" )->isVisible() );
         }
+    }
+
+    WHEN( "An earlier chat is opened with other permissions" )
+    {
+        config.setAssistantOptions( "custom", { { "allow_all", "on" } } );
+        auto* history = panel.findChild<AssistantHistory*>();
+        REQUIRE( waitUiState( [ & ] { return history->count() == 1; } ) );
+        const auto agent = panel.findChildren<QProcess*>();
+        Q_EMIT history->picked( "s" );
+        THEN( "The same agent shows it and has the permissions" )
+        {
+            REQUIRE( waitUiState( [ & ] { return lastMessage() == "Old answer"; } ) );
+            REQUIRE( waitUiState( [ & ] {
+                const auto buttons = panel.findChildren<QToolButton*>( "assistantOption" );
+                return std::any_of( buttons.begin(), buttons.end(), []( const auto* button ) {
+                    return button->text() == "Allow all";
+                } );
+            } ) );
+            REQUIRE( panel.findChildren<QProcess*>() == agent );
+        }
+        config.setAssistantOptions( "custom", {} );
     }
 
     WHEN( "A new chat is started instead" )

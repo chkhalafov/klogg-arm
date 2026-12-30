@@ -113,11 +113,7 @@ void AcpClient::start( const Settings& settings )
                      return;
                  }
                  loginMethods_ = result.value( "authMethods" ).toArray();
-                 canLogOut_ = result.value( "agentCapabilities" )
-                                  .toObject()
-                                  .value( "auth" )
-                                  .toObject()
-                                  .contains( "logout" );
+                 setCapabilities( result.value( "agentCapabilities" ).toObject() );
                  if ( settings_.isLogin && !loginMethods_.isEmpty() ) {
                      setState( State::LoginRequired );
                      Q_EMIT loginRequired( loginMethods_ );
@@ -131,8 +127,9 @@ void AcpClient::stop()
 {
     handlers_.clear();
     sessionId_.clear();
+    ++sessionCount_;
     loginMethods_ = {};
-    canLogOut_ = false;
+    setCapabilities( {} );
     errorOutput_.clear();
 
     if ( process_ ) {
@@ -159,12 +156,36 @@ void AcpClient::fail( const QString& message )
     Q_EMIT failed( message );
 }
 
-void AcpClient::openSession()
+void AcpClient::setCapabilities( const QJsonObject& capabilities )
 {
+    const auto sessions = capabilities.value( "sessionCapabilities" ).toObject();
+    canLogOut_ = capabilities.value( "auth" ).toObject().contains( "logout" );
+    canLoadSessions_ = capabilities.value( "loadSession" ).toBool();
+    canListSessions_ = sessions.contains( "list" );
+    canCloseSessions_ = sessions.contains( "close" );
+    canDeleteSessions_ = sessions.contains( "delete" );
+}
+
+void AcpClient::openSession( const QString& id )
+{
+    if ( !sessionId_.isEmpty() && canCloseSessions_ ) {
+        request( "session/close", { { "sessionId", sessionId_ } }, []( const auto&, const auto& ) {} );
+    }
+    // The messages of an earlier session come before the answer
+    sessionId_ = id;
+    const auto count = ++sessionCount_;
     setState( State::Starting );
-    request( "session/new",
-             { { "cwd", settings_.workingDirectory }, { "mcpServers", settings_.mcpServers } },
-             [ this ]( const auto& result, const auto& error ) {
+
+    QJsonObject params{ { "cwd", settings_.workingDirectory },
+                        { "mcpServers", settings_.mcpServers } };
+    if ( !id.isEmpty() ) {
+        params.insert( "sessionId", id );
+    }
+    request( id.isEmpty() ? "session/new" : "session/load", params,
+             [ this, count, id ]( const auto& result, const auto& error ) {
+                 if ( count != sessionCount_ ) {
+                     return;
+                 }
                  if ( error.value( "code" ).toInt() == LoginRequiredCode ) {
                      setState( State::LoginRequired );
                      Q_EMIT loginRequired( loginMethods_ );
@@ -174,10 +195,40 @@ void AcpClient::openSession()
                      fail( errorText( error ) );
                      return;
                  }
-                 sessionId_ = result.value( "sessionId" ).toString();
-                 Q_EMIT configOptionsChanged( result.value( "configOptions" ).toArray() );
+                 if ( id.isEmpty() ) {
+                     sessionId_ = result.value( "sessionId" ).toString();
+                 }
+                 // Before the options, so that they can be changed
                  setState( State::Ready );
+                 Q_EMIT configOptionsChanged( result.value( "configOptions" ).toArray() );
              } );
+}
+
+void AcpClient::setMcpServers( const QJsonArray& servers )
+{
+    settings_.mcpServers = servers;
+}
+
+void AcpClient::listSessions()
+{
+    if ( !canListSessions_ || !canLoadSessions_ ) {
+        Q_EMIT sessionsListed( {}, false );
+        return;
+    }
+    request( "session/list", { { "cwd", settings_.workingDirectory } },
+             [ this ]( const auto& result, const auto& ) {
+                 Q_EMIT sessionsListed( result.value( "sessions" ).toArray(), canDeleteSessions_ );
+             } );
+}
+
+void AcpClient::deleteSession( const QString& id )
+{
+    request( "session/delete", { { "sessionId", id } }, [ this ]( const auto&, const auto& error ) {
+        if ( !error.isEmpty() ) {
+            Q_EMIT failed( errorText( error ) );
+        }
+        listSessions();
+    } );
 }
 
 void AcpClient::authenticate( const QString& methodId )
@@ -211,7 +262,10 @@ void AcpClient::sendPrompt( const QJsonArray& content )
     }
     setState( State::Busy );
     request( "session/prompt", { { "sessionId", sessionId_ }, { "prompt", content } },
-             [ this ]( const auto& result, const auto& error ) {
+             [ this, count = sessionCount_ ]( const auto& result, const auto& error ) {
+                 if ( count != sessionCount_ ) {
+                     return;
+                 }
                  if ( error.value( "code" ).toInt() == LoginRequiredCode ) {
                      setState( State::LoginRequired );
                      Q_EMIT loginRequired( loginMethods_ );
@@ -239,7 +293,10 @@ void AcpClient::setConfigOption( const QString& id, const QString& value )
 {
     request( "session/set_config_option",
              { { "sessionId", sessionId_ }, { "configId", id }, { "value", value } },
-             [ this ]( const auto& result, const auto& error ) {
+             [ this, count = sessionCount_ ]( const auto& result, const auto& error ) {
+                 if ( count != sessionCount_ ) {
+                     return;
+                 }
                  if ( !error.isEmpty() ) {
                      Q_EMIT failed( errorText( error ) );
                      return;
@@ -298,6 +355,9 @@ void AcpClient::handleRequest( const QJsonObject& message )
     const auto params = message.value( "params" ).toObject();
 
     if ( method == QLatin1String( "session/update" ) ) {
+        if ( params.value( "sessionId" ).toString() != sessionId_ ) {
+            return;
+        }
         handleUpdate( params.value( "update" ).toObject() );
     }
     else if ( method == QLatin1String( "session/request_permission" ) ) {
@@ -318,6 +378,13 @@ void AcpClient::handleUpdate( const QJsonObject& update )
     if ( type == QLatin1String( "agent_message_chunk" ) ) {
         Q_EMIT messageReceived(
             update.value( "content" ).toObject().value( "text" ).toString() );
+    }
+    else if ( type == QLatin1String( "user_message_chunk" ) ) {
+        // Agents may also repeat a question which was just asked
+        if ( state_ == State::Starting ) {
+            Q_EMIT questionReceived(
+                update.value( "content" ).toObject().value( "text" ).toString() );
+        }
     }
     else if ( type == QLatin1String( "tool_call" )
               || type == QLatin1String( "tool_call_update" ) ) {

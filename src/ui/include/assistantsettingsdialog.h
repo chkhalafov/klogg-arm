@@ -38,6 +38,7 @@ class AssistantSettingsDialog : public QDialog {
 
   private:
     void showPreset();
+    void openFile();
 
     QComboBox* agent_;
     QLineEdit* command_;

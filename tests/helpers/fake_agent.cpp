@@ -18,7 +18,7 @@
  */
 
 // Stands in for an AI agent: speaks just enough of the Agent Client Protocol to
-// ask for a login, ask for a permission and answer.
+// ask for a login, ask for a permission, answer and remember one earlier chat.
 
 #include <iostream>
 #include <string>
@@ -46,6 +46,18 @@ void say( const QString& text )
     update( { { "sessionUpdate", "agent_message_chunk" },
               { "content", QJsonObject{ { "type", "text" }, { "text", text } } } } );
 }
+
+QJsonArray options( const QString& permission )
+{
+    const QJsonArray choices{ QJsonObject{ { "value", "off" }, { "name", "Manual" } },
+                              QJsonObject{ { "value", "on" }, { "name", "Allow all" } } };
+    return { QJsonObject{ { "type", "select" },
+                          { "id", "allow_all" },
+                          { "name", "Permissions" },
+                          { "category", "permissions" },
+                          { "currentValue", permission },
+                          { "options", choices } } };
+}
 } // namespace
 
 int main()
@@ -59,7 +71,10 @@ int main()
         const auto method = message.value( "method" ).toString();
         const auto params = message.value( "params" ).toObject();
         if ( method == "initialize" ) {
-            const QJsonObject capabilities{ { "auth", QJsonObject{ { "logout", QJsonObject{} } } } };
+            const QJsonObject sessions{ { "list", QJsonObject{} }, { "close", QJsonObject{} } };
+            const QJsonObject capabilities{ { "auth", QJsonObject{ { "logout", QJsonObject{} } } },
+                                            { "loadSession", true },
+                                            { "sessionCapabilities", sessions } };
             const QJsonObject login{ { "id", "login" }, { "name", "Log in" } };
             send( { { "id", id },
                     { "result", QJsonObject{ { "protocolVersion", 1 },
@@ -80,12 +95,31 @@ int main()
                       QJsonObject{ { "code", -32000 }, { "message", "Login required" } } } } );
         }
         else if ( method == "session/new" ) {
-            send( { { "id", id }, { "result", QJsonObject{ { "sessionId", "s" } } } } );
+            send( { { "id", id },
+                    { "result", QJsonObject{ { "sessionId", "s" },
+                                             { "configOptions", options( "off" ) } } } } );
+        }
+        else if ( method == "session/list" ) {
+            const QJsonObject session{ { "sessionId", "s" },
+                                       { "title", "Old question" },
+                                       { "updatedAt", "2026-12-30T10:00:00.000Z" } };
+            send( { { "id", id }, { "result", QJsonObject{ { "sessions", QJsonArray{ session } } } } } );
+        }
+        else if ( method == "session/load" ) {
+            update( { { "sessionUpdate", "user_message_chunk" },
+                      { "content", QJsonObject{ { "type", "text" }, { "text", "Old question" } } } } );
+            say( "Old answer" );
+            send( { { "id", id },
+                    { "result", QJsonObject{ { "configOptions", options( "off" ) } } } } );
+        }
+        else if ( method == "session/set_config_option" ) {
+            const auto value = params.value( "value" ).toString();
+            send( { { "id", id }, { "result", QJsonObject{ { "configOptions", options( value ) } } } } );
         }
         else if ( method == "session/prompt" ) {
             promptId = id;
             const auto prompt = params.value( "prompt" ).toArray();
-            say( "You said **" + prompt.last().toObject().value( "text" ).toString() + "**. " );
+            say( "You said **" + prompt.first().toObject().value( "text" ).toString() + "**. " );
             const QJsonObject allow{ { "optionId", "yes" }, { "name", "Allow" } };
             send( { { "id", "permission" },
                     { "method", "session/request_permission" },

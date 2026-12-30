@@ -292,12 +292,34 @@ A custom command uses whatever login it has itself.
 **Your questions, and the log lines which the assistant reads to answer them, are
 sent to the provider of the agent.** Nothing is sent before you ask something.
 
-The assistant asks before it uses other tools. By default GitHub Copilot is
-started without the permission to run commands and to write files.
+Below the question you choose what the assistant may do without asking, the model
+and its effort. The choices come from the agent, and *klogg* uses them for new chats
+too. With `Allow all` the assistant uses your MCP servers without asking, so be
+careful with servers which can change something. By default GitHub Copilot is started
+without the permission to run commands and to write files, `Allow all` does not
+change that.
 
-MCP servers can be added in the settings of the assistant, in the same
-`mcpServers` JSON format which other applications use. Both local (`command`) and
-remote (`url`) servers work. These settings are saved as plain text.
+The clock button shows earlier chats. The agent keeps them on your computer until
+you sign out. All chats use the same login.
+
+#### MCP servers
+
+The servers are in `mcp.json`. The settings of the assistant show its location and can
+open it. On macOS it is `~/Library/Application Support/klogg/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "jira": { "url": "https://example.com/mcp",
+              "headers": { "Authorization": "Bearer ${env:JIRA_TOKEN}" } },
+    "files": { "command": "npx", "args": [ "-y", "some-mcp-server" ] }
+  }
+}
+```
+
+The `mcp.json` of VS Code, with `servers` instead of `mcpServers`, works too, except for
+its `${input:...}` questions. Changes are used from the next chat on. Applications
+started from the macOS Dock do not see the variables of your shell.
 
 ## Settings
 

@@ -20,11 +20,16 @@
 #include "assistantsettingsdialog.h"
 
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QFontDatabase>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
+#include <QPushButton>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include "agentcommand.h"
@@ -77,11 +82,18 @@ AssistantSettingsDialog::AssistantSettingsDialog( QWidget* parent )
     layout->addWidget( addHint( tr( "Any program which speaks the Agent Client Protocol. "
                                     "Clear the field to go back to the default." ) ) );
     layout->addSpacing( 8 );
-    layout->addWidget( new QLabel( tr( "MCP servers" ) ) );
+    auto* openFileButton = new QPushButton( tr( "Open mcp.json" ) );
+    openFileButton->setAutoDefault( false );
+    connect( openFileButton, &QPushButton::clicked, this, &AssistantSettingsDialog::openFile );
+    auto* serversHeader = new QHBoxLayout;
+    serversHeader->addWidget( new QLabel( tr( "MCP servers" ) ), 1 );
+    serversHeader->addWidget( openFileButton );
+    layout->addLayout( serversHeader );
     layout->addWidget( mcpServers_, 1 );
     layout->addWidget( addHint(
-        tr( "Uses the same JSON as other applications. It is saved as plain text, so keep "
-            "passwords and tokens out of it where you can." ) ) );
+        tr( "Saved in %1. The mcp.json of VS Code and the mcpServers of other applications "
+            "work here. For secrets use ${env:NAME}, this is a plain text file." )
+            .arg( QDir::toNativeSeparators( McpServers::filePath() ) ) ) );
     layout->addWidget( error_ );
     layout->addWidget( buttons );
     resize( 560, 520 );
@@ -92,7 +104,7 @@ AssistantSettingsDialog::AssistantSettingsDialog( QWidget* parent )
     if ( !config.assistantCommand().isEmpty() ) {
         command_->setText( config.assistantCommand() );
     }
-    mcpServers_->setPlainText( config.assistantMcpServers() );
+    mcpServers_->setPlainText( McpServers::readFile() );
 
     connect( agent_, QOverload<int>::of( &QComboBox::currentIndexChanged ), this,
              [ this ] { showPreset(); } );
@@ -101,6 +113,23 @@ AssistantSettingsDialog::AssistantSettingsDialog( QWidget* parent )
 void AssistantSettingsDialog::showPreset()
 {
     command_->setText( agentPreset( agent_->currentData().toString() ).command );
+}
+
+void AssistantSettingsDialog::openFile()
+{
+    auto text = mcpServers_->toPlainText();
+    if ( text.trimmed().isEmpty() ) {
+        text = "{\n  \"mcpServers\": {\n  }\n}\n";
+    }
+    const auto error = McpServers::writeFile( text );
+    if ( !error.isEmpty() ) {
+        error_->setText( error );
+        error_->show();
+        return;
+    }
+    QDesktopServices::openUrl( QUrl::fromLocalFile( McpServers::filePath() ) );
+    // What gets saved there would be overwritten by an open dialog
+    QDialog::accept();
 }
 
 void AssistantSettingsDialog::accept()
@@ -118,11 +147,19 @@ void AssistantSettingsDialog::accept()
         return;
     }
 
+    if ( mcpServers_->toPlainText() != McpServers::readFile() ) {
+        error = McpServers::writeFile( mcpServers_->toPlainText() );
+        if ( !error.isEmpty() ) {
+            error_->setText( error );
+            error_->show();
+            return;
+        }
+    }
+
     auto& config = Configuration::get();
     config.setAssistantAgent( preset.id );
     // Only what differs is saved, so that later versions can improve the defaults
     config.setAssistantCommand( command == preset.command ? QString{} : command );
-    config.setAssistantMcpServers( mcpServers_->toPlainText() );
     config.save();
     QDialog::accept();
 }

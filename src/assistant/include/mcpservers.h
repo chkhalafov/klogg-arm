@@ -24,13 +24,19 @@
 #include <QProcessEnvironment>
 #include <QString>
 
-// MCP servers of the user, in the "mcpServers" JSON format which other
-// applications and the documentation of most servers use.
+// MCP servers of the user, in the JSON format which other applications and the
+// documentation of most servers use: "mcpServers", or "servers" as in VS Code.
 struct McpServers {
-    // As the Agent Client Protocol expects them
+    // As the Agent Client Protocol expects them, without those which cannot be used
     QJsonArray servers;
-    // Not empty when the text is not valid
+    // What is wrong with the text or with some of the servers
     QString error;
+
+    // The file where users keep them
+    static QString filePath();
+    static QString readFile();
+    // Returns an error, or an empty text
+    static QString writeFile( const QString& json );
 
     static McpServers parse( const QString& json, const QProcessEnvironment& environment );
 };

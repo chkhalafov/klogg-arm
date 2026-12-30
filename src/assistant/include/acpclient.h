@@ -55,8 +55,12 @@ class AcpClient : public QObject {
     void start( const Settings& settings );
     void stop();
 
-    // Tries to open a session again, after a login outside of klogg
-    void openSession();
+    // Starts a new session, or goes on with an earlier one. The old one is closed.
+    void openSession( const QString& id = {} );
+    // For the sessions which get opened from now on
+    void setMcpServers( const QJsonArray& servers );
+    void deleteSession( const QString& id );
+    void listSessions();
     void authenticate( const QString& methodId );
     // Forgets the login, if the agent can do that. Ends with loggedOut.
     void logOut();
@@ -78,6 +82,9 @@ class AcpClient : public QObject {
     void loggedOut( const QString& error );
     void messageReceived( const QString& text );
     // New tool call, or changed fields of a known one
+    // Only when an earlier session gets opened again
+    void questionReceived( const QString& text );
+    void sessionsListed( const QJsonArray& sessions, bool canDelete );
     void toolCallChanged( const QJsonObject& toolCall );
     void permissionRequested( const QJsonValue& requestId, const QJsonObject& toolCall,
                               const QJsonArray& options );
@@ -93,6 +100,7 @@ class AcpClient : public QObject {
     void write( const QJsonObject& message );
     void readMessages();
     void handleRequest( const QJsonObject& message );
+    void setCapabilities( const QJsonObject& capabilities );
     void handleUpdate( const QJsonObject& update );
     void fail( const QString& message );
 
@@ -107,6 +115,12 @@ class AcpClient : public QObject {
     QString sessionId_;
     QJsonArray loginMethods_;
     bool canLogOut_ = false;
+    bool canLoadSessions_ = false;
+    bool canListSessions_ = false;
+    bool canCloseSessions_ = false;
+    bool canDeleteSessions_ = false;
+    // Tells answers for the latest session from those for one which was left already
+    int sessionCount_ = 0;
 };
 
 #endif
