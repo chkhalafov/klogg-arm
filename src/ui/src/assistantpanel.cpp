@@ -332,6 +332,9 @@ AssistantPanel::AssistantPanel( LogToolsContext& context, QAction* toggleAction,
     connect( client_, &AcpClient::questionReceived, this, &AssistantPanel::showQuestion );
 
     connect( client_, &AcpClient::stateChanged, this, [ this ]( AcpClient::State state ) {
+        if ( state == AcpClient::State::Stopped ) {
+            server_->stop();
+        }
         if ( isImporting_ && state == AcpClient::State::Ready ) {
             isImporting_ = false;
             saveChat();
@@ -992,6 +995,7 @@ QJsonArray AssistantPanel::mcpServers()
                      .arg( QDir::toNativeSeparators( McpServers::filePath() ), servers.error ),
                  "assistantError" );
     }
+    server_->start();
     const auto logTools = server_->description();
     if ( !logTools.isEmpty() ) {
         servers.servers.prepend( logTools );
@@ -1029,9 +1033,7 @@ bool AssistantPanel::connectAgent( bool isLogin )
     settings.mcpServers = mcpServers();
 
     // Agents may freely read their working directory, so it is an empty one
-    settings.workingDirectory
-        = QStandardPaths::writableLocation( QStandardPaths::AppLocalDataLocation ) + "/assistant";
-    QDir().mkpath( settings.workingDirectory );
+    settings.workingDirectory = agentWorkingDirectory();
 
     agentCommand_ = settings.command;
     settings.sessionId = isSigningOut_ ? QString{} : knownSession();

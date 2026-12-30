@@ -27,7 +27,6 @@ build() {
         -DCPM_USE_LOCAL_PACKAGES=ON \
         -DCPM_SOURCE_CACHE=${srcdir}/cpm_cache \
         -DWARNINGS_AS_ERRORS=OFF \
-        -DKLOGG_USE_SENTRY=OFF \
         -DKLOGG_BUILD_TESTS=OFF
 
     make -C "${pkgname}-${pkgver}/build" klogg

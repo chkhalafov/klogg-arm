@@ -52,12 +52,6 @@ LogToolsServer::LogToolsServer( LogToolsContext& context, QObject* parent )
     , isCancelled_( std::make_shared<std::atomic_bool>( false ) )
 {
     server_->setSocketOptions( QLocalServer::UserAccessOption );
-    const auto name = "klogg-" + QUuid::createUuid().toString( QUuid::WithoutBraces );
-    if ( !server_->listen( name ) ) {
-        LOG_ERROR << "Cannot start the log tools: " << server_->errorString();
-        return;
-    }
-
     connect( server_, &QLocalServer::newConnection, this, [ this ] {
         while ( auto* socket = server_->nextPendingConnection() ) {
             connect( socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater );
@@ -76,6 +70,19 @@ LogToolsServer::LogToolsServer( LogToolsContext& context, QObject* parent )
 LogToolsServer::~LogToolsServer()
 {
     *isCancelled_ = true;
+}
+
+void LogToolsServer::start()
+{
+    const auto name = "klogg-" + QUuid::createUuid().toString( QUuid::WithoutBraces );
+    if ( !server_->isListening() && !server_->listen( name ) ) {
+        LOG_ERROR << "Cannot start the log tools: " << server_->errorString();
+    }
+}
+
+void LogToolsServer::stop()
+{
+    server_->close();
 }
 
 QString LogToolsServer::socketName() const

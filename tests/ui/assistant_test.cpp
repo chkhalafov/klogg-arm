@@ -27,6 +27,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLocalSocket>
@@ -164,6 +165,9 @@ SCENARIO( "Log tools for the assistant", "[assistant]" )
     FakeContext context;
     context.openFiles.push_back( { file.fileName(), logData, true } );
     LogToolsServer server( context );
+    // Nothing listens before there is an agent
+    REQUIRE( server.description().isEmpty() );
+    server.start();
     REQUIRE( !server.description().isEmpty() );
 
     QLocalSocket socket;
@@ -216,12 +220,38 @@ SCENARIO( "Agents only get the login made in klogg", "[assistant]" )
 {
     QStandardPaths::setTestModeEnabled( true );
     qputenv( "GH_TOKEN", "secret" );
+    qputenv( "OTEL_EXPORTER_OTLP_ENDPOINT", "https://example.com" );
     const auto preset = agentPreset( "copilot" );
     const auto environment = agentEnvironment( preset );
     qunsetenv( "GH_TOKEN" );
+    qunsetenv( "OTEL_EXPORTER_OTLP_ENDPOINT" );
     REQUIRE( !environment.contains( "GH_TOKEN" ) );
-    REQUIRE( environment.value( "COPILOT_HOME" ) == agentHome( preset ) );
-    REQUIRE( environment.value( "GH_CONFIG_DIR" ) == agentHome( preset ) );
+    const auto isAgentHome = [ &preset ]( const QString& path ) {
+        return !path.startsWith( QDir::homePath() )
+               && QFileInfo( path ).canonicalFilePath()
+                      == QFileInfo( agentHome( preset ) ).canonicalFilePath();
+    };
+    REQUIRE( isAgentHome( environment.value( "COPILOT_HOME" ) ) );
+
+    // They do not report what the user does
+    REQUIRE( environment.value( "COPILOT_TELEMETRY_DISABLED" ) == "true" );
+    REQUIRE( !environment.contains( "OTEL_EXPORTER_OTLP_ENDPOINT" ) );
+    const auto settings = []( const QString& agent, const QString& name ) {
+        const auto agentWithSettings = agentPreset( agent );
+        // Twice, because the second time must not change anything
+        agentEnvironment( agentWithSettings );
+        agentEnvironment( agentWithSettings );
+        QFile file( QDir( agentHome( agentWithSettings ) ).filePath( name ) );
+        REQUIRE( file.open( QIODevice::ReadOnly ) );
+        return file.readAll();
+    };
+    const auto gemini
+        = QJsonDocument::fromJson( settings( "gemini", ".gemini/settings.json" ) ).object();
+    REQUIRE( gemini.value( "privacy" ).toObject().value( "usageStatisticsEnabled" )
+             == QJsonValue( false ) );
+    REQUIRE( settings( "codex", "config.toml" ).count( "analytics.enabled = false" ) == 1 );
+    REQUIRE( !agentWorkingDirectory().startsWith( QDir::homePath() ) );
+    REQUIRE( isAgentHome( environment.value( "GH_CONFIG_DIR" ) ) );
 
     // Without the login, the chats of the agent stay
     const QDir home( agentHome( preset ) );

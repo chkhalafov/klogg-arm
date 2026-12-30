@@ -43,13 +43,11 @@ QToolButton* makeButton( const QString& name, QAction* action )
 
 } // namespace
 
-StartPage::StartPage( QAction* openAction, QAction* openUrlAction, QAction* openClipboardAction,
-                      QWidget* parent )
+StartPage::StartPage( QAction* openAction, QAction* openClipboardAction, QWidget* parent )
     : QWidget( parent )
     , title_( new QLabel )
     , subtitle_( new QLabel )
     , openButton_( makeButton( "openFileButton", openAction ) )
-    , openUrlButton_( makeButton( "secondaryButton", openUrlAction ) )
     , openClipboardButton_( makeButton( "secondaryButton", openClipboardAction ) )
     , recentFilesTitle_( new QLabel )
     , recentFiles_( new FileList( "olddata_icon", FileList::Mode::Links ) )
@@ -72,7 +70,6 @@ StartPage::StartPage( QAction* openAction, QAction* openUrlAction, QAction* open
     buttonsLayout->setSpacing( 10 );
     buttonsLayout->addStretch();
     buttonsLayout->addWidget( openButton_ );
-    buttonsLayout->addWidget( openUrlButton_ );
     buttonsLayout->addWidget( openClipboardButton_ );
     buttonsLayout->addStretch();
 
@@ -131,7 +128,6 @@ void StartPage::reTranslateUI()
     title_->setText( tr( "Drop a log file here" ) );
     subtitle_->setText( tr( "Plain text, archives and compressed files all open directly." ) );
     openButton_->setText( tr( "Open file" ) );
-    openUrlButton_->setText( tr( "Open from URL" ) );
     openClipboardButton_->setText( tr( "Open from clipboard" ) );
     recentFilesTitle_->setText( tr( "Recent files" ) );
 }
@@ -139,7 +135,6 @@ void StartPage::reTranslateUI()
 void StartPage::loadIcons()
 {
     IconLoader iconLoader( this );
-    openUrlButton_->setIcon( iconLoader.load( "link" ) );
     openClipboardButton_->setIcon( iconLoader.load( "clipboard" ) );
 }
 

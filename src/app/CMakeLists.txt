@@ -150,8 +150,7 @@ if(WIN32)
   endif()
 endif()
 
-if(KLOGG_USE_SENTRY)
-  if(NOT WIN32)
+if(KLOGG_SPLIT_SYMBOLS AND NOT WIN32)
     if(APPLE)
       find_program(DSYMUTIL dsymutil)
       add_custom_command(
@@ -218,64 +217,4 @@ if(KLOGG_USE_SENTRY)
         COMMENT "Linking symbols for $<TARGET_FILE:klogg_portable>"
       )
     endif()
-
-    add_custom_command(
-      TARGET klogg
-      POST_BUILD
-      COMMAND cmake -E copy $<TARGET_FILE:crashpad_handler> $<TARGET_FILE_DIR:klogg>/klogg_crashpad_handler
-      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-      COMMENT "Copy crash_handler"
-    )
-
-    set(CRASH_TOOLS $<TARGET_FILE_DIR:klogg>/klogg_crashpad_handler)
-
-    # Prebuilt minidump_dump is x86_64 only. Shipping it in ARM64 package
-    # would make klogg depend on Rosetta or qemu.
-    if(NOT KLOGG_TARGET_ARM64)
-      add_custom_command(
-        TARGET klogg
-        POST_BUILD
-        COMMAND cmake -E copy ${SYMS_TOOLS}/minidump_dump $<TARGET_FILE_DIR:klogg>/klogg_minidump_dump
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        COMMENT "Copy stackwalk"
-      )
-      list(APPEND CRASH_TOOLS $<TARGET_FILE_DIR:klogg>/klogg_minidump_dump)
-    endif()
-  else()
-    add_custom_command(
-      TARGET klogg
-      POST_BUILD
-      COMMAND cmake -E copy $<TARGET_FILE:crashpad_handler> $<TARGET_FILE_DIR:klogg>/klogg_crashpad_handler.exe
-      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-      COMMENT "Copy crash_handler"
-    )
-
-    if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-      add_custom_command(
-        TARGET klogg
-        POST_BUILD
-        COMMAND cmake -E copy ${SYMS_TOOLS}/minidump_dump_x64.exe $<TARGET_FILE_DIR:klogg>/klogg_minidump_dump.exe
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        COMMENT "Copy stackwalk"
-      )
-    else()
-      add_custom_command(
-        TARGET klogg
-        POST_BUILD
-        COMMAND cmake -E copy ${SYMS_TOOLS}/minidump_dump_x86.exe $<TARGET_FILE_DIR:klogg>/klogg_minidump_dump.exe
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        COMMENT "Copy stackwalk"
-      )
-    endif()
-  endif()
-
-  if(APPLE)
-    install(PROGRAMS ${CRASH_TOOLS}
-            DESTINATION $<TARGET_BUNDLE_CONTENT_DIR:klogg>/MacOS
-    )
-  elseif(NOT WIN32)
-    install(PROGRAMS ${CRASH_TOOLS}
-            DESTINATION ${CMAKE_INSTALL_BINDIR}
-    )
-  endif()
-endif(KLOGG_USE_SENTRY)
+endif()

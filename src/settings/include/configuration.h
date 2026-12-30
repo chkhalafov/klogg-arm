@@ -252,15 +252,6 @@ class Configuration final : public Persistable<Configuration> {
     }
 
     // Accessors
-    bool versionCheckingEnabled() const
-    {
-        return enableVersionChecking_;
-    }
-    void setVersionCheckingEnabled( bool enabled )
-    {
-        enableVersionChecking_ = enabled;
-    }
-
     // AI assistant
     QString assistantAgent() const
     {
@@ -439,15 +430,6 @@ class Configuration final : public Persistable<Configuration> {
     void setExtractArchivesAlways( bool extract )
     {
         extractArchivesAlways_ = extract;
-    }
-
-    bool verifySslPeers() const
-    {
-        return verifySslPeers_;
-    }
-    void setVerifySslPeers( bool verify )
-    {
-        verifySslPeers_ = verify;
     }
 
     bool forceFontAntialiasing() const
@@ -659,12 +641,8 @@ class Configuration final : public Persistable<Configuration> {
     bool enableLogging_ = false;
     int loggingLevel_ = 4;
 
-    bool enableVersionChecking_ = true;
-
     bool extractArchives_ = true;
     bool extractArchivesAlways_ = false;
-
-    bool verifySslPeers_ = true;
 
     bool forceFontAntialiasing_ = false;
     bool enableQtHighDpi_ = true;

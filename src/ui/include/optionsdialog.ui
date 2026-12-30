@@ -204,22 +204,6 @@
         </widget>
        </item>
        <item>
-        <widget class="QGroupBox" name="versionCheckingBox">
-         <property name="title">
-          <string>Version checking options</string>
-         </property>
-         <layout class="QVBoxLayout" name="verticalLayout_7">
-          <item>
-           <widget class="QCheckBox" name="checkForNewVersionCheckBox">
-            <property name="text">
-             <string>Check for new version</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </widget>
-       </item>
-       <item>
         <spacer name="verticalSpacer">
          <property name="orientation">
           <enum>Qt::Vertical</enum>
@@ -608,25 +592,6 @@
            <widget class="QCheckBox" name="extractArchivesAlwaysCheckBox">
             <property name="text">
              <string>Extract archives without confirmation</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </widget>
-       </item>
-       <item>
-        <widget class="QGroupBox" name="downloadGroupBox">
-         <property name="title">
-          <string>File download</string>
-         </property>
-         <layout class="QVBoxLayout" name="verticalLayout_11">
-          <item>
-           <widget class="QCheckBox" name="verifySslCheckBox">
-            <property name="text">
-             <string>Verify certificates for https connections</string>
-            </property>
-            <property name="checked">
-             <bool>true</bool>
             </property>
            </widget>
           </item>

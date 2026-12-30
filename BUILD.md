@@ -53,8 +53,6 @@ If a library can't be found, the one provided by CPM will be used.
 
 ### Configuration options
 
-By default Klogg is built without support for reporting crash dumps. This can be enabled via cmake option `-DKLOGG_USE_SENTRY=ON`.
-
 Klogg uses Hyperscan or its portable fork Vectorscan as regular expressions library. Both require ragel and boost headers.
 Klogg can be built with only Qt reqular expressions backend by passing `-DKLOGG_USE_HYPERSCAN=OFF -DKLOGG_USE_VECTORSCAN=OFF` to cmake.
 
@@ -143,9 +141,6 @@ cmake -G "Visual Studio 16 2019 Win64" -DCMAKE_BUILD_TYPE=RelWithDebInfo ..
 CMake should generate `klogg.sln` file in `<path_to_project_root>\build_root` directory. Open solution and build it.
 
 Binaries are placed into `build_root/output`.
-
-For https network urls support download precompiled openssl library https://mirror.firedaemon.com/OpenSSL/openssl-1.1.1l-dev.zip.
-Put libcrypto-1_1 and libssl-1_1 for desired architecture near klogg binaries.
 
 ### Building on Mac OS
 

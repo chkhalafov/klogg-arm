@@ -41,6 +41,10 @@ class LogToolsServer : public QObject {
     ~LogToolsServer() override;
 
     // Empty when the server could not start
+    // Only while there is an agent. This is a local socket of the user, not a network port.
+    void start();
+    void stop();
+
     QString socketName() const;
 
     // Description of the server for the agent. Empty when the server could not start.

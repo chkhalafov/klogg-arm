@@ -23,6 +23,8 @@
 #include <map>
 #include <vector>
 
+#include <QByteArray>
+#include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QString>
 #include <QStringList>
@@ -43,6 +45,11 @@ struct AgentPreset {
     std::map<QString, QStringList> loginArguments;
     // Files in the home folder which hold the login, and no chats
     QStringList loginFiles;
+    // File in the home folder with settings which keep the agent from reporting its use,
+    // either as JSON to merge or as text to put first
+    QString settingsFile;
+    QJsonObject settings;
+    QByteArray settingsText;
 };
 
 // The last preset is the custom one, with an empty command
@@ -57,6 +64,8 @@ QProcessEnvironment agentEnvironment();
 QString agentHome( const AgentPreset& preset );
 // Also for agents which cannot log out. Keeps their chats.
 void removeAgentLogin( const AgentPreset& preset );
+// Agents tell the model where they work, so the path does not contain the name of the user
+QString agentWorkingDirectory();
 
 // Environment in which the agent only knows the login made in klogg. The logins of
 // other applications are left alone, both when signing in and when signing out.

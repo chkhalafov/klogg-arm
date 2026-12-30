@@ -23,6 +23,7 @@
 #include <optional>
 
 #include <QFileInfo>
+#include <QDir>
 #include <QJsonDocument>
 
 #include "abstractlogdata.h"
@@ -150,6 +151,13 @@ QJsonObject property( const char* type, const char* description )
     return { { "type", type }, { "description", description } };
 }
 
+
+// The home folder contains the name of the user. Shells understand the short form too.
+QString shortPath( const QString& path )
+{
+    const auto home = QDir::homePath() + '/';
+    return path.startsWith( home ) ? "~/" + path.mid( home.size() ) : path;
+}
 } // namespace
 
 LogTools::LogTools( LogToolsContext& context )
@@ -207,7 +215,7 @@ LogTools::Task LogTools::prepare( const QString& name, const QJsonObject& argume
         QJsonArray openFiles;
         for ( const auto& file : files ) {
             openFiles.append(
-                QJsonObject{ { "path", file.path },
+                QJsonObject{ { "path", shortPath( file.path ) },
                              { "lines", static_cast<double>( file.data->getNbLine().get() ) },
                              { "current", file.isCurrent } } );
         }
@@ -222,7 +230,7 @@ LogTools::Task LogTools::prepare( const QString& name, const QJsonObject& argume
 
     const auto path = arguments.value( "file" ).toString();
     const auto file = std::find_if( files.begin(), files.end(), [ &path ]( const auto& candidate ) {
-        return path.isEmpty() ? candidate.isCurrent : candidate.path == path;
+        return path.isEmpty() ? candidate.isCurrent : candidate.path == path || shortPath( candidate.path ) == path;
     } );
     if ( file == files.end() ) {
         return done( "This file is not open in klogg. Use get_context to list the open files.",

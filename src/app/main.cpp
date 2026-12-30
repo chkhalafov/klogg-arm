@@ -74,18 +74,6 @@ const bool PersistentInfo::ForcePortable = false;
 
 void setApplicationAttributes( bool enableQtHdpi, int scaleFactorRounding )
 {
-    // When QNetworkAccessManager is instantiated it regularly starts polling
-    // all network interfaces to see if anything changes and if so, what. This
-    // creates a latency spike every 10 seconds on Mac OS 10.12+ and Windows 7 >=
-    // when on a wifi connection.
-    // So here we disable it for lack of better measure.
-    // This will also cause this message: QObject::startTimer: Timers cannot
-    // have negative intervals
-    // For more info see:
-    // - https://bugreports.qt.io/browse/QTBUG-40332
-    // - https://bugreports.qt.io/browse/QTBUG-46015
-    qputenv( "QT_BEARER_POLL_TIMEOUT", QByteArray::number( std::numeric_limits<int>::max() ) );
-
 #if QT_VERSION < QT_VERSION_CHECK( 6, 0, 0 )
 #ifdef Q_OS_WIN
     QCoreApplication::setAttribute( Qt::AA_DisableWindowContextHelpButton );
@@ -139,8 +127,6 @@ int main( int argc, char* argv[] )
         = static_cast<logging::LogLevel>( std::max( parameters.log_level, config.loggingLevel() ) );
     logging::enableLogging( parameters.enable_logging || config.enableLogging(), logLevel );
     logging::enableFileLogging( parameters.log_to_file || config.enableLogging(), logLevel );
-
-    app.initCrashHandler();
 
     auto maxConcurrency
         = tbb::global_control::active_value( tbb::global_control::max_allowed_parallelism );
@@ -204,7 +190,6 @@ int main( int argc, char* argv[] )
             app.clearInactiveSessions();
         }
 
-        app.startBackgroundTasks();
     }
 
     return app.exec();
