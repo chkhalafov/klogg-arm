@@ -305,6 +305,8 @@ SCENARIO( "Chat with an agent", "[assistant]" )
         auto* message = panel.findChildren<AssistantMessage*>().last();
         message->setFocus();
         REQUIRE( waitUiState( [ & ] { return QApplication::focusWidget() == message; } ) );
+        // The text is drawn a moment after it arrives
+        REQUIRE( waitUiState( [ & ] { return !message->toPlainText().isEmpty(); } ) );
         REQUIRE( panel.selectAll() );
         REQUIRE( panel.copy() );
         THEN( "It is in the clipboard" )
