@@ -170,6 +170,8 @@ void PersistentInfo::UpdateSettings()
 
     if ( oldSessionSettingsVersion < 1 ) {
         sessionSettings_->setValue( "Window/geometry", sessionSettings_->value( "geometry" ) );
+        sessionSettings_->setValue( "VersionChecker/nextDeadline",
+                                    sessionSettings_->value( "versionchecker.nextDeadline" ) );
         sessionSettings_->remove( "HighlighterSet" );
         for ( const auto& key : sessionSettings_->childKeys() ) {
             sessionSettings_->remove( key );

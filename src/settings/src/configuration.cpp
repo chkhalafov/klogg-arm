@@ -212,6 +212,10 @@ void Configuration::retrieveFromStorage( QSettings& settings )
     loggingLevel_
         = settings.value( "logging.verbosity", DefaultConfiguration.loggingLevel_ ).toInt();
 
+    enableVersionChecking_
+        = settings.value( "versionchecker.enabled", DefaultConfiguration.enableVersionChecking_ )
+              .toBool();
+
     extractArchives_
         = settings.value( "archives.extract", DefaultConfiguration.extractArchives_ ).toBool();
     extractArchivesAlways_
@@ -401,7 +405,7 @@ void Configuration::saveToStorage( QSettings& settings ) const
     settings.setValue( "logging.enableLogging", enableLogging_ );
     settings.setValue( "logging.verbosity", loggingLevel_ );
 
-    settings.remove( "versionchecker.enabled" );
+    settings.setValue( "versionchecker.enabled", enableVersionChecking_ );
 
     settings.setValue( "archives.extract", extractArchives_ );
     settings.setValue( "archives.extractAlways", extractArchivesAlways_ );

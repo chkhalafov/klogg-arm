@@ -341,7 +341,8 @@ SCENARIO( "Chat with an agent", "[assistant]" )
         THEN( "The chat stays and goes on with another agent" )
         {
             REQUIRE( waitUiState( [ & ] {
-                return findButton( panel, "Sign in to Custom" )->isVisible()
+                const auto* signIn = findButton( panel, "Sign in to Custom" );
+                return signIn && signIn->isVisible()
                        && lastMessage() == "You said **hello**. ";
             } ) );
             config.setAssistantAgent( "claude" );
@@ -364,6 +365,7 @@ SCENARIO( "Chat with an agent", "[assistant]" )
 
     WHEN( "The chat is opened again and deleted" )
     {
+        REQUIRE( waitUiState( [ & ] { return !ChatStore::readAll().empty(); } ) );
         const auto id = ChatStore::readAll().front().id;
         auto* history = panel.findChild<AssistantHistory*>();
         panel.newChat();

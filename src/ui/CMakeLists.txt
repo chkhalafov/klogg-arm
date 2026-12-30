@@ -130,6 +130,7 @@ target_link_libraries(
          project_warnings
          klogg_assistant
          klogg_logdata
+         klogg_versioncheck
          klogg_karchive
          Qt${QT_VERSION_MAJOR}::Widgets
          Qt${QT_VERSION_MAJOR}::Xml
