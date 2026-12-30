@@ -267,6 +267,7 @@ void Configuration::retrieveFromStorage( QSettings& settings )
         = settings.value( "assistant.agent", DefaultConfiguration.assistantAgent_ ).toString();
     assistantCommand_
         = settings.value( "assistant.command", DefaultConfiguration.assistantCommand_ ).toString();
+    assistantSignedIn_ = settings.value( "assistant.signedIn" ).toStringList();
     assistantMcpServers_
         = settings.value( "assistant.mcpServers", DefaultConfiguration.assistantMcpServers_ )
               .toString();
@@ -427,6 +428,7 @@ void Configuration::saveToStorage( QSettings& settings ) const
     settings.setValue( "assistant.visible", assistantVisible_ );
     settings.setValue( "assistant.agent", assistantAgent_ );
     settings.setValue( "assistant.command", assistantCommand_ );
+    settings.setValue( "assistant.signedIn", assistantSignedIn_ );
     settings.setValue( "assistant.mcpServers", assistantMcpServers_ );
     settings.setValue( "view.sidebarVisible", sidebarVisible_ );
     settings.setValue( "view.lineNumbersVisibleInMain", lineNumbersVisibleInMain_ );

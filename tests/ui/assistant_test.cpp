@@ -17,6 +17,8 @@
  * along with klogg.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
+
 #include <catch2/catch.hpp>
 
 #include <QAction>
@@ -26,6 +28,7 @@
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLocalSocket>
+#include <QProcess>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTemporaryFile>
@@ -181,6 +184,17 @@ SCENARIO( "Log tools for the assistant", "[assistant]" )
     REQUIRE( call( "remove_file", {} ).second );
 }
 
+SCENARIO( "Agents only get the login made in klogg", "[assistant]" )
+{
+    qputenv( "GH_TOKEN", "secret" );
+    const auto preset = agentPreset( "copilot" );
+    const auto environment = agentEnvironment( preset );
+    qunsetenv( "GH_TOKEN" );
+    REQUIRE( !environment.contains( "GH_TOKEN" ) );
+    REQUIRE( environment.value( "COPILOT_HOME" ) == agentHome( preset ) );
+    REQUIRE( environment.value( "GH_CONFIG_DIR" ) == agentHome( preset ) );
+}
+
 SCENARIO( "Chat with an agent", "[assistant]" )
 {
     auto& config = Configuration::get();
@@ -194,9 +208,14 @@ SCENARIO( "Chat with an agent", "[assistant]" )
     AssistantPanel panel( context, &toggleAction );
     panel.show();
 
+    // Nothing starts before the user signs in
     panel.send( "hello" );
-    REQUIRE( waitUiState( [ & ] { return findButton( panel, "Log in" ) != nullptr; } ) );
-    findButton( panel, "Log in" )->click();
+    REQUIRE( panel.findChildren<QProcess*>().isEmpty() );
+    REQUIRE( !config.isAssistantSignedIn( "custom" ) );
+
+    findButton( panel, "Sign in to Custom" )->click();
+    REQUIRE( waitUiState( [ & ] { return config.isAssistantSignedIn( "custom" ); } ) );
+    panel.send( "hello" );
 
     REQUIRE( waitUiState( [ & ] { return findButton( panel, "Allow" ) != nullptr; } ) );
     const auto lastMessage = [ &panel ] {
@@ -227,6 +246,23 @@ SCENARIO( "Chat with an agent", "[assistant]" )
         }
     }
 
+    WHEN( "The user signs out" )
+    {
+        panel.signOut();
+        THEN( "The login is forgotten and problems are told" )
+        {
+            REQUIRE( !config.isAssistantSignedIn( "custom" ) );
+            REQUIRE( waitUiState( [ & ] {
+                const auto labels = panel.findChildren<QLabel*>();
+                return std::any_of( labels.begin(), labels.end(), []( const auto* label ) {
+                    return label->text().contains( "No keychain" );
+                } );
+            } ) );
+            REQUIRE( panel.findChildren<AssistantMessage*>().isEmpty() );
+            REQUIRE( findButton( panel, "Sign in to Custom" )->isVisible() );
+        }
+    }
+
     WHEN( "A new chat is started instead" )
     {
         panel.newChat();
@@ -237,6 +273,7 @@ SCENARIO( "Chat with an agent", "[assistant]" )
         }
     }
 
+    config.setAssistantSignedIn( "custom", false );
     config.setAssistantAgent( "copilot" );
     config.setAssistantCommand( {} );
     config.save();

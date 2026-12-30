@@ -63,12 +63,27 @@ const std::vector<AgentPreset>& agentPresets()
     static const std::vector<AgentPreset> presets{
         { "copilot", "GitHub Copilot",
           "copilot --acp --allow-tool=klogg --deny-tool=shell --deny-tool=write",
-          "npm install -g @github/copilot" },
+          "npm install -g @github/copilot",
+          // Copilot also takes the login of the GitHub CLI, if it finds one
+          { "COPILOT_HOME", "GH_CONFIG_DIR" },
+          { "COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN" },
+          // Without the code GitHub lets a known application in without asking
+          { { "copilot-login", { "--device-code" } } } },
         { "claude", "Claude", "npx -y @agentclientprotocol/claude-agent-acp",
-          "brew install node" },
-        { "codex", "OpenAI Codex", "npx -y @agentclientprotocol/codex-acp", "brew install node" },
-        { "gemini", "Gemini", "gemini --acp", "npm install -g @google/gemini-cli" },
-        { "custom", "Custom", {}, {} },
+          "brew install node",
+          { "CLAUDE_CONFIG_DIR" },
+          { "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN" },
+          { { "claude-login", { "auth", "login", "--claudeai" } } } },
+        { "codex", "OpenAI Codex", "npx -y @agentclientprotocol/codex-acp", "brew install node",
+          { "CODEX_HOME" },
+          { "OPENAI_API_KEY", "CODEX_API_KEY" },
+          {} },
+        { "gemini", "Gemini", "gemini --acp", "npm install -g @google/gemini-cli",
+          { "GEMINI_CLI_HOME" },
+          { "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_GCA",
+            "GOOGLE_GENAI_USE_VERTEXAI" },
+          {} },
+        { "custom", "Custom", {}, {}, {}, {}, {} },
     };
     return presets;
 }
@@ -105,6 +120,28 @@ QProcessEnvironment agentEnvironment()
 #endif
 
     environment.insert( "PATH", paths.join( QDir::listSeparator() ) );
+    return environment;
+}
+
+QString agentHome( const AgentPreset& preset )
+{
+    return QStandardPaths::writableLocation( QStandardPaths::AppLocalDataLocation ) + "/agents/"
+           + preset.id;
+}
+
+QProcessEnvironment agentEnvironment( const AgentPreset& preset )
+{
+    auto environment = agentEnvironment();
+    for ( const auto& variable : preset.keyVariables ) {
+        environment.remove( variable );
+    }
+    if ( !preset.homeVariables.isEmpty() ) {
+        const auto home = agentHome( preset );
+        QDir().mkpath( home );
+        for ( const auto& variable : preset.homeVariables ) {
+            environment.insert( variable, home );
+        }
+    }
     return environment;
 }
 

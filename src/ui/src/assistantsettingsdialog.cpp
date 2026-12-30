@@ -81,8 +81,7 @@ AssistantSettingsDialog::AssistantSettingsDialog( QWidget* parent )
     layout->addWidget( mcpServers_, 1 );
     layout->addWidget( addHint(
         tr( "Uses the same JSON as other applications. It is saved as plain text, so keep "
-            "passwords and tokens out of it where you can. Servers set up in the agent "
-            "itself work too." ) ) );
+            "passwords and tokens out of it where you can." ) ) );
     layout->addWidget( error_ );
     layout->addWidget( buttons );
     resize( 560, 520 );

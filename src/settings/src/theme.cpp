@@ -183,6 +183,7 @@ QSplitter::handle { background: @line; }
 #assistantToggle:checked { background: transparent; }
 #assistantToggle:hover { background: @hover; }
 #assistantSend { background: @accent; color: @accentText; padding: 6px 15px; border-radius: 8px; }
+#assistantCode { font-size: 20px; font-weight: 600; }
 #assistantSend:hover { background: @accentHover; }
 #assistantSend:disabled { background: @line; color: @muted; }
 #startPage { background: @base; }

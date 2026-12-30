@@ -52,6 +52,7 @@ namespace {
 
 constexpr int RenderIntervalMs = 50;
 constexpr int MaxDetailsLength = 1500;
+constexpr int SignOutTimeout = 15000;
 
 // Goes before the first question
 constexpr const char* Guidance
@@ -73,20 +74,6 @@ void clearLayout( QLayout* layout )
         }
         delete item;
     }
-}
-
-#ifdef Q_OS_MACOS
-QString shellQuoted( QString argument )
-{
-    return "'" + argument.replace( "'", "'\\''" ) + "'";
-}
-#endif
-
-QString displayedCommand( const QStringList& command )
-{
-    auto shown = command;
-    shown.front() = QFileInfo( command.front() ).fileName();
-    return shown.join( ' ' );
 }
 
 } // namespace
@@ -191,13 +178,16 @@ AssistantPanel::AssistantPanel( LogToolsContext& context, QAction* toggleAction,
     , client_( new AcpClient( this ) )
     , title_( new QLabel )
     , models_( new QComboBox )
+    , signOutButton_( new QToolButton )
     , newChatButton_( new QToolButton )
     , settingsButton_( new QToolButton )
     , scrollArea_( new QScrollArea )
     , intro_( new QLabel )
+    , signInButton_( new QPushButton )
     , status_( new QLabel )
     , input_( new QPlainTextEdit )
     , sendButton_( new QToolButton )
+    , signOutTimer_( new QTimer( this ) )
 {
     setObjectName( "assistantPanel" );
     setMinimumWidth( 280 );
@@ -214,7 +204,7 @@ AssistantPanel::AssistantPanel( LogToolsContext& context, QAction* toggleAction,
     header->setContentsMargins( 14, 5, 8, 5 );
     header->setSpacing( 2 );
     header->addWidget( title_, 1 );
-    for ( auto* button : { newChatButton_, settingsButton_, closeButton } ) {
+    for ( auto* button : { signOutButton_, newChatButton_, settingsButton_, closeButton } ) {
         button->setFocusPolicy( Qt::TabFocus );
         header->addWidget( button );
     }
@@ -245,6 +235,15 @@ AssistantPanel::AssistantPanel( LogToolsContext& context, QAction* toggleAction,
     intro_->setObjectName( "assistantHint" );
     intro_->setWordWrap( true );
     intro_->setContentsMargins( 14, 10, 14, 10 );
+
+    signInButton_->setObjectName( "assistantSend" );
+    auto* signInLayout = new QHBoxLayout;
+    signInLayout->setContentsMargins( 14, 0, 14, 0 );
+    signInLayout->addWidget( signInButton_ );
+    signInLayout->addStretch();
+
+    signOutTimer_->setSingleShot( true );
+    signOutTimer_->setInterval( SignOutTimeout );
 
     status_->setObjectName( "assistantHint" );
     status_->setContentsMargins( 14, 0, 14, 4 );
@@ -281,10 +280,15 @@ AssistantPanel::AssistantPanel( LogToolsContext& context, QAction* toggleAction,
     layout->setSpacing( 0 );
     layout->addLayout( header );
     layout->addWidget( intro_ );
+    layout->addLayout( signInLayout );
     layout->addWidget( scrollArea_, 1 );
     layout->addWidget( status_ );
     layout->addLayout( footer );
 
+    connect( signInButton_, &QPushButton::clicked, this, &AssistantPanel::signIn );
+    connect( signOutButton_, &QToolButton::clicked, this, &AssistantPanel::signOut );
+    connect( signOutTimer_, &QTimer::timeout, this,
+             [ this ] { finishSignOut( tr( "The agent did not answer." ) ); } );
     connect( newChatButton_, &QToolButton::clicked, this, &AssistantPanel::newChat );
     connect( settingsButton_, &QToolButton::clicked, this, &AssistantPanel::editSettings );
     connect( sendButton_, &QToolButton::clicked, this, [ this ] {
@@ -299,7 +303,14 @@ AssistantPanel::AssistantPanel( LogToolsContext& context, QAction* toggleAction,
         client_->setConfigOption( modelOptionId_, models_->currentData().toString() );
     } );
 
-    connect( client_, &AcpClient::stateChanged, this, [ this ] {
+    connect( client_, &AcpClient::stateChanged, this, [ this ]( AcpClient::State state ) {
+        if ( isSigningIn_ && state == AcpClient::State::Ready ) {
+            isSigningIn_ = false;
+            closeLoginCard();
+            setSignedIn( true );
+            // Not in this moment, the field gets enabled below
+            QTimer::singleShot( 0, input_, [ this ] { input_->setFocus(); } );
+        }
         updateState();
         sendPending();
     } );
@@ -307,8 +318,17 @@ AssistantPanel::AssistantPanel( LogToolsContext& context, QAction* toggleAction,
     connect( client_, &AcpClient::toolCallChanged, this, &AssistantPanel::showToolCall );
     connect( client_, &AcpClient::permissionRequested, this, &AssistantPanel::showPermission );
     connect( client_, &AcpClient::loginRequired, this, &AssistantPanel::showLogin );
+    connect( client_, &AcpClient::loggedOut, this, &AssistantPanel::finishSignOut );
     connect( client_, &AcpClient::configOptionsChanged, this, &AssistantPanel::showModels );
     connect( client_, &AcpClient::failed, this, [ this ]( const QString& message ) {
+        if ( isSigningOut_ ) {
+            finishSignOut( message );
+            return;
+        }
+        if ( isSigningIn_ && client_->state() == AcpClient::State::Stopped ) {
+            isSigningIn_ = false;
+            closeLoginCard();
+        }
         addNote( message, "assistantError" );
         updateState();
     } );
@@ -332,6 +352,7 @@ AssistantPanel::AssistantPanel( LogToolsContext& context, QAction* toggleAction,
 AssistantPanel::~AssistantPanel()
 {
     client_->disconnect( this );
+    stopLogin();
 }
 
 void AssistantPanel::loadIcons()
@@ -343,6 +364,7 @@ void AssistantPanel::loadIcons()
 
 void AssistantPanel::reTranslateUI()
 {
+    signOutButton_->setText( tr( "Sign out" ) );
     newChatButton_->setToolTip( tr( "New chat" ) );
     settingsButton_->setToolTip( tr( "Assistant settings" ) );
     input_->setPlaceholderText( tr( "Ask about the log" ) );
@@ -360,23 +382,35 @@ void AssistantPanel::updateState()
 {
     const auto preset = agentPreset( Configuration::get().assistantAgent() );
     title_->setText( preset.name );
+    const auto isAllowed = isSignedIn();
     intro_->setText(
-        tr( "Ask about the open logs. The assistant can search and read them, scroll to lines "
+        ( isAllowed ? QString{}
+                    : tr( "Sign in to %1 to use the assistant. Your browser opens, and you "
+                          "allow the access there. klogg does not see your password." )
+                              .arg( preset.name )
+                          + "\n\n" )
+        + tr( "Ask about the open logs. The assistant can search and read them, scroll to lines "
             "and use your MCP servers. Your questions and the log lines it reads are sent to "
             "the AI provider of %1." )
             .arg( preset.name ) );
-    intro_->setVisible( chatLayout_->count() == 0 );
+    intro_->setVisible( chatLayout_->count() == 0 || ( !isAllowed && !isSigningIn_ ) );
+    signInButton_->setText( tr( "Sign in to %1" ).arg( preset.name ) );
+    signInButton_->setVisible( !isAllowed && !isSigningIn_ && !isSigningOut_ );
+    signOutButton_->setVisible( isAllowed );
+    input_->setEnabled( isAllowed );
 
     const auto state = client_->state();
     const auto isBusy = state == AcpClient::State::Busy;
     sendButton_->setText( isBusy ? tr( "Stop" ) : tr( "Send" ) );
-    sendButton_->setEnabled( isBusy || state == AcpClient::State::Stopped
-                             || state == AcpClient::State::Ready );
+    sendButton_->setEnabled( isAllowed
+                             && ( isBusy || state == AcpClient::State::Stopped
+                                  || state == AcpClient::State::Ready ) );
     models_->setEnabled( state == AcpClient::State::Ready );
 
-    status_->setText( isBusy                                    ? tr( "Working..." )
+    status_->setText( isSigningOut_ ? tr( "Signing out..." )
+                      : isBusy                                   ? tr( "Working..." )
                       : state == AcpClient::State::Starting      ? tr( "Connecting..." )
-                      : state == AcpClient::State::LoginRequired ? tr( "Not signed in" )
+                      : state == AcpClient::State::LoginRequired ? tr( "Waiting for you to sign in" )
                                                                  : QString{} );
     status_->setVisible( !status_->text().isEmpty() );
 }
@@ -465,8 +499,23 @@ QFrame* AssistantPanel::addCard( const QString& text )
     return card;
 }
 
-void AssistantPanel::newChat()
+void AssistantPanel::stopLogin()
 {
+    if ( !loginProcess_ ) {
+        return;
+    }
+    loginProcess_->disconnect();
+    // Not killed at once, so that it can stop its own children
+    loginProcess_->terminate();
+    if ( !loginProcess_->waitForFinished( 1000 ) ) {
+        loginProcess_->kill();
+    }
+    loginProcess_ = nullptr;
+}
+
+void AssistantPanel::resetChat()
+{
+    stopLogin();
     client_->stop();
     clearLayout( chatLayout_ );
     currentMessage_ = nullptr;
@@ -477,12 +526,86 @@ void AssistantPanel::newChat()
     models_->hide();
     isFirstPrompt_ = true;
     isAtEnd_ = true;
+    isSigningIn_ = false;
+}
+
+void AssistantPanel::newChat()
+{
+    if ( isSigningOut_ ) {
+        return;
+    }
+    resetChat();
     updateState();
     input_->setFocus();
 }
 
+bool AssistantPanel::isSignedIn() const
+{
+    const auto& config = Configuration::get();
+    return config.isAssistantSignedIn( agentPreset( config.assistantAgent() ).id );
+}
+
+void AssistantPanel::setSignedIn( bool isSignedIn )
+{
+    auto& config = Configuration::getSynced();
+    config.setAssistantSignedIn( agentPreset( config.assistantAgent() ).id, isSignedIn );
+    config.save();
+}
+
+void AssistantPanel::signIn()
+{
+    if ( isSigningIn_ || isSigningOut_ ) {
+        return;
+    }
+    resetChat();
+    isSigningIn_ = true;
+    isSigningIn_ = connectAgent( true );
+    updateState();
+}
+
+void AssistantPanel::signOut()
+{
+    if ( isSigningOut_ ) {
+        return;
+    }
+
+    // Whatever happens next, klogg does not use the login any more
+    setSignedIn( false );
+    resetChat();
+    isSigningOut_ = true;
+    signOutTimer_->start();
+    if ( !connectAgent( true ) ) {
+        finishSignOut( {} );
+    }
+    updateState();
+}
+
+void AssistantPanel::finishSignOut( const QString& error )
+{
+    if ( !isSigningOut_ ) {
+        return;
+    }
+    isSigningOut_ = false;
+    signOutTimer_->stop();
+    resetChat();
+
+    const auto preset = agentPreset( Configuration::get().assistantAgent() );
+    if ( !preset.homeVariables.isEmpty() ) {
+        QDir( agentHome( preset ) ).removeRecursively();
+    }
+    if ( !error.isEmpty() ) {
+        addNote( tr( "klogg is signed out, but %1 could not remove its login. %2" )
+                     .arg( preset.name, error ),
+                 "assistantError" );
+    }
+    updateState();
+}
+
 void AssistantPanel::editSettings()
 {
+    if ( isSigningOut_ ) {
+        return;
+    }
     AssistantSettingsDialog dialog( this );
     if ( dialog.exec() == QDialog::Accepted ) {
         // The agent gets its servers when a chat starts
@@ -493,7 +616,7 @@ void AssistantPanel::editSettings()
 void AssistantPanel::send( const QString& text )
 {
     const auto question = text.trimmed();
-    if ( question.isEmpty() ) {
+    if ( question.isEmpty() || !isSignedIn() ) {
         return;
     }
 
@@ -504,7 +627,7 @@ void AssistantPanel::send( const QString& text )
     pendingText_ = question;
 
     if ( client_->state() == AcpClient::State::Stopped ) {
-        connectAgent();
+        connectAgent( false );
     }
     else {
         sendPending();
@@ -527,7 +650,7 @@ void AssistantPanel::sendPending()
     client_->sendPrompt( content );
 }
 
-void AssistantPanel::connectAgent()
+bool AssistantPanel::connectAgent( bool isLogin )
 {
     const auto& config = Configuration::getSynced();
     const auto preset = agentPreset( config.assistantAgent() );
@@ -535,7 +658,8 @@ void AssistantPanel::connectAgent()
         = config.assistantCommand().isEmpty() ? preset.command : config.assistantCommand();
 
     AcpClient::Settings settings;
-    settings.environment = agentEnvironment();
+    settings.isLogin = isLogin;
+    settings.environment = agentEnvironment( preset );
     settings.command = resolveAgentCommand( command, settings.environment );
     if ( settings.command.isEmpty() ) {
         auto message = command.isEmpty()
@@ -544,13 +668,13 @@ void AssistantPanel::connectAgent()
                                  .arg( command.section( ' ', 0, 0 ) );
         if ( !preset.installHint.isEmpty() ) {
             message.append( ' ' ).append(
-                tr( "To install it, run this in a terminal and send your question again:\n%1" )
+                tr( "To install it, run this in a terminal and try again:\n%1" )
                     .arg( preset.installHint ) );
         }
         addNote( message, "assistantError" );
         input_->setPlainText( pendingText_ );
         pendingText_.clear();
-        return;
+        return false;
     }
 
     auto servers = McpServers::parse( config.assistantMcpServers(), settings.environment );
@@ -573,6 +697,7 @@ void AssistantPanel::connectAgent()
     // A new agent does not remember the earlier chat
     isFirstPrompt_ = true;
     client_->start( settings );
+    return true;
 }
 
 void AssistantPanel::stopTurn()
@@ -678,100 +803,173 @@ void AssistantPanel::decide( size_t permission, const QString& optionId, const Q
 
 void AssistantPanel::showLogin( const QJsonArray& methods )
 {
-    if ( loginCard_ ) {
-        loginCard_->deleteLater();
+    if ( isSigningOut_ ) {
+        client_->logOut();
+        return;
     }
-    loginCard_ = addCard( tr( "Sign in to use the assistant. klogg does not see your password "
-                              "and does not store your account." ) );
+    if ( !isSigningIn_ ) {
+        // A new login only starts when the user asks for it
+        setSignedIn( false );
+        client_->stop();
+        input_->setPlainText( pendingText_ );
+        pendingText_.clear();
+        addNote( tr( "You are signed out. Sign in to go on." ), "assistantError" );
+        updateState();
+        return;
+    }
 
+    // klogg does not ask for keys
+    std::vector<QJsonObject> usable;
     for ( const auto& value : methods ) {
         const auto method = value.toObject();
-        const auto id = method.value( "id" ).toString();
-
-        // klogg does not ask for keys, the agent can be set up with them by its own means
         const auto meta = method.value( "_meta" ).toObject();
-        if ( meta.contains( "api-key" ) || meta.contains( "gateway" ) ) {
-            continue;
+        if ( !meta.contains( "api-key" ) && !meta.contains( "gateway" ) ) {
+            usable.push_back( method );
         }
-
-        // Either a command to run, or something the agent does itself
-        QStringList command;
-        const auto terminal = meta.value( "terminal-auth" ).toObject();
-        if ( !terminal.isEmpty() ) {
-            command << terminal.value( "command" ).toString();
-            for ( const auto& argument : terminal.value( "args" ).toArray() ) {
-                command << argument.toString();
-            }
-        }
-        else if ( method.value( "type" ).toString() == QLatin1String( "terminal" ) ) {
-            command = agentCommand_;
-            for ( const auto& argument : method.value( "args" ).toArray() ) {
-                command << argument.toString();
-            }
-        }
-
-        auto* button = new QPushButton( method.value( "name" ).toString().replace( '&', "&&" ) );
-        button->setToolTip( method.value( "description" ).toString() );
-        loginCard_->layout()->addWidget( button );
-        connect( button, &QPushButton::clicked, this, [ this, id, command ] {
-            if ( command.isEmpty() ) {
-                client_->authenticate( id );
-                loginCard_->deleteLater();
-            }
-            else if ( id == QLatin1String( "copilot-login" ) ) {
-                // Needs no terminal, it opens the browser and waits
-                runLogin( command, loginCard_ );
-            }
-            else {
-                openTerminal( command );
-            }
-        } );
     }
 
-    auto* retryButton = new QPushButton( tr( "I have signed in" ) );
-    loginCard_->layout()->addWidget( retryButton );
-    connect( retryButton, &QPushButton::clicked, this, [ this ] {
-        loginCard_->deleteLater();
-        client_->openSession();
-    } );
+    loginCard_ = addCard( tr( "How do you want to sign in?" ) );
+    auto* layout = loginCard_->layout();
+    if ( usable.size() == 1 ) {
+        logIn( usable.front() );
+    }
+    else {
+        for ( const auto& method : usable ) {
+            auto* button
+                = new QPushButton( method.value( "name" ).toString().replace( '&', "&&" ) );
+            button->setToolTip( method.value( "description" ).toString() );
+            layout->addWidget( button );
+            connect( button, &QPushButton::clicked, this,
+                     [ this, method ] { logIn( method ); } );
+        }
+        auto* cancelButton = new QPushButton( tr( "Cancel" ) );
+        layout->addWidget( cancelButton );
+        connect( cancelButton, &QPushButton::clicked, this, &AssistantPanel::newChat );
+    }
 }
 
-void AssistantPanel::runLogin( const QStringList& command, QFrame* card )
+void AssistantPanel::closeLoginCard()
 {
-    for ( auto* button : card->findChildren<QPushButton*>() ) {
-        button->setEnabled( false );
+    if ( loginCard_ ) {
+        chatLayout_->removeWidget( loginCard_ );
+        loginCard_->hide();
+        // Later, because its button may have got us here
+        loginCard_->deleteLater();
+        loginCard_ = nullptr;
     }
-    auto* output = new QLabel( tr( "Continue in your browser..." ) );
+}
+
+void AssistantPanel::logIn( const QJsonObject& method )
+{
+    // Either a command to run, or something the agent does itself
+    QStringList command;
+    const auto id = method.value( "id" ).toString();
+    const auto terminal
+        = method.value( "_meta" ).toObject().value( "terminal-auth" ).toObject();
+    if ( !terminal.isEmpty() ) {
+        command << terminal.value( "command" ).toString();
+        for ( const auto& argument : terminal.value( "args" ).toArray() ) {
+            command << argument.toString();
+        }
+    }
+    else if ( method.value( "type" ).toString() == QLatin1String( "terminal" ) ) {
+        command = agentCommand_;
+        for ( const auto& argument : method.value( "args" ).toArray() ) {
+            command << argument.toString();
+        }
+    }
+
+    closeLoginCard();
+    loginCard_ = addCard( tr( "Continue in your browser and allow the access there." ) );
+
+    if ( command.isEmpty() ) {
+        client_->authenticate( id );
+    }
+    else {
+        const auto preset = agentPreset( Configuration::get().assistantAgent() );
+        const auto arguments = preset.loginArguments.find( id );
+        if ( arguments != preset.loginArguments.end() ) {
+            command << arguments->second;
+        }
+        runLogin( command );
+    }
+
+    auto* cancelButton = new QPushButton( tr( "Cancel" ) );
+    loginCard_->layout()->addWidget( cancelButton );
+    connect( cancelButton, &QPushButton::clicked, this, &AssistantPanel::newChat );
+}
+
+void AssistantPanel::runLogin( const QStringList& command )
+{
+    auto* card = loginCard_.data();
+
+    auto* codeHint = new QLabel( tr( "Enter this code there:" ) );
+    auto* code = new QLabel;
+    code->setObjectName( "assistantCode" );
+    code->setTextInteractionFlags( Qt::TextSelectableByMouse );
+    auto* copyButton = new QPushButton( tr( "Copy the code" ) );
+    auto* openButton = new QPushButton( tr( "Open the page again" ) );
+    auto* output = new QLabel;
+    output->setObjectName( "assistantError" );
     output->setTextFormat( Qt::PlainText );
     output->setTextInteractionFlags( Qt::TextSelectableByMouse );
     output->setWordWrap( true );
-    card->layout()->addWidget( output );
+    for ( auto* widget : std::initializer_list<QWidget*>{ codeHint, code, copyButton, openButton, output } ) {
+        card->layout()->addWidget( widget );
+        widget->hide();
+    }
+    connect( copyButton, &QPushButton::clicked, code,
+             [ code ] { QApplication::clipboard()->setText( code->text() ); } );
 
     // Belongs to the card, so that it ends together with the chat
     auto* process = new QProcess( card );
-    process->setProcessEnvironment( agentEnvironment() );
+    loginProcess_ = process;
+    process->setProcessEnvironment(
+        agentEnvironment( agentPreset( Configuration::get().assistantAgent() ) ) );
     process->setProcessChannelMode( QProcess::MergedChannels );
-    connect( process, &QProcess::readyRead, output, [ process, output ] {
-        // Has the code to enter when the browser cannot come back to the login
-        const auto text = QString::fromUtf8( process->readAll() ).trimmed();
-        if ( !text.isEmpty() ) {
-            output->setText( output->text() + '\n' + text );
-        }
-    } );
-    const auto fail = [ this, card, output, command ] {
-        output->setText( output->text() + '\n' + tr( "Could not sign in." ) );
-        for ( auto* button : card->findChildren<QPushButton*>() ) {
-            button->setEnabled( true );
-        }
-        auto* terminalButton = new QPushButton( tr( "Sign in with a terminal" ) );
-        card->layout()->addWidget( terminalButton );
-        connect( terminalButton, &QPushButton::clicked, this,
-                 [ this, command ] { openTerminal( command ); } );
+
+    // The command opens the browser itself. It tells the address, and the code to enter.
+    auto text = std::make_shared<QString>();
+    auto url = std::make_shared<QUrl>();
+    connect( openButton, &QPushButton::clicked, card,
+             [ url ] { QDesktopServices::openUrl( *url ); } );
+    connect( process, &QProcess::readyRead, card,
+             [ process, text, url, codeHint, code, copyButton, openButton ] {
+                 static const QRegularExpression urlPattern( "https://\\S+(?=\\s)" );
+                 static const QRegularExpression codePattern(
+                     "\\bcode:?\\s+([A-Z0-9]{4}-[A-Z0-9]{4})\\b" );
+                 text->append( QString::fromUtf8( process->readAll() ) );
+                 const auto foundUrl = urlPattern.match( *text );
+                 if ( foundUrl.hasMatch() ) {
+                     *url = QUrl( foundUrl.captured() );
+                     openButton->show();
+                 }
+                 const auto foundCode = codePattern.match( *text );
+                 if ( foundCode.hasMatch() ) {
+                     code->setText( foundCode.captured( 1 ) );
+                     codeHint->show();
+                     code->show();
+                     copyButton->show();
+                 }
+             } );
+
+    const auto fail = [ this, card, text, output, codeHint, code, copyButton, openButton ] {
+        codeHint->hide();
+        code->hide();
+        copyButton->hide();
+        openButton->hide();
+        output->setText( tr( "Could not sign in." ) + '\n' + text->trimmed() );
+        output->show();
+        auto* retryButton = new QPushButton( tr( "Try again" ) );
+        card->layout()->addWidget( retryButton );
+        connect( retryButton, &QPushButton::clicked, this, [ this ] {
+            resetChat();
+            signIn();
+        } );
     };
     connect( process, QOverload<int, QProcess::ExitStatus>::of( &QProcess::finished ), card,
-             [ this, card, fail ]( int code, QProcess::ExitStatus status ) {
-                 if ( code == 0 && status == QProcess::NormalExit ) {
-                     card->deleteLater();
+             [ this, fail ]( int exitCode, QProcess::ExitStatus status ) {
+                 if ( exitCode == 0 && status == QProcess::NormalExit ) {
                      client_->openSession();
                  }
                  else {
@@ -785,31 +983,6 @@ void AssistantPanel::runLogin( const QStringList& command, QFrame* card )
     } );
     process->start( command.front(), command.mid( 1 ) );
     process->closeWriteChannel();
-}
-
-void AssistantPanel::openTerminal( const QStringList& command )
-{
-#ifdef Q_OS_MACOS
-    // Terminal runs files with this extension
-    QStringList quoted;
-    for ( const auto& argument : command ) {
-        quoted << shellQuoted( argument );
-    }
-    QFile script( QStandardPaths::writableLocation( QStandardPaths::AppLocalDataLocation )
-                  + "/sign-in.command" );
-    if ( script.open( QIODevice::WriteOnly | QIODevice::Truncate ) ) {
-        script.write( "#!/bin/sh\nexport PATH="
-                      + shellQuoted( agentEnvironment().value( "PATH" ) ).toUtf8() + "\n"
-                      + quoted.join( ' ' ).toUtf8() + "\n" );
-        script.setPermissions( QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner );
-        script.close();
-        if ( QProcess::startDetached( "/usr/bin/open", { "-a", "Terminal", script.fileName() } ) ) {
-            return;
-        }
-    }
-#endif
-    addNote( tr( "Run this in a terminal:\n%1" ).arg( displayedCommand( command ) ),
-             "assistantHint" );
 }
 
 void AssistantPanel::showModels( const QJsonArray& options )

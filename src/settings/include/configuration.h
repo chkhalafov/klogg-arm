@@ -279,6 +279,19 @@ class Configuration final : public Persistable<Configuration> {
         assistantCommand_ = command;
     }
     // JSON
+    // Agents which the user has signed in to from klogg
+    bool isAssistantSignedIn( const QString& agent ) const
+    {
+        return assistantSignedIn_.contains( agent );
+    }
+    void setAssistantSignedIn( const QString& agent, bool isSignedIn )
+    {
+        assistantSignedIn_.removeAll( agent );
+        if ( isSignedIn ) {
+            assistantSignedIn_.append( agent );
+        }
+    }
+
     QString assistantMcpServers() const
     {
         return assistantMcpServers_;
@@ -607,6 +620,7 @@ class Configuration final : public Persistable<Configuration> {
     bool assistantVisible_ = false;
     QString assistantAgent_ = "copilot";
     QString assistantCommand_;
+    QStringList assistantSignedIn_;
     QString assistantMcpServers_;
     bool lineNumbersVisibleInMain_ = false;
     bool lineNumbersVisibleInFiltered_ = true;

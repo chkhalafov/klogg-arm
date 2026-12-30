@@ -275,9 +275,19 @@ computer which speaks the [Agent Client Protocol](https://agentclientprotocol.co
 | Gemini         | `npm install -g @google/gemini-cli`                 |
 | Claude, Codex  | Node.js; the agent is downloaded on the first start |
 
-Any other agent can be set as a custom command. The agent signs you in to its
-provider when you send the first question. It keeps the login, *klogg* does
-not see it.
+Any other agent can be set as a custom command.
+
+Press `Sign in` before the first question. Your browser opens, and you allow the
+access on the page of the provider. For GitHub Copilot you also enter the code
+which *klogg* shows. GitHub names the application "GitHub Copilot CLI" there,
+because that is the program which signs in. The agent keeps the login, *klogg*
+does not see it.
+
+*klogg* never signs in on its own: logins of other applications, such as the
+Copilot CLI in your terminal or the GitHub CLI, and keys in environment variables
+are not used. `Sign out` removes the login and the chat. If you use the same
+account in the Copilot CLI outside of *klogg*, you may have to sign in there again.
+A custom command uses whatever login it has itself.
 
 **Your questions, and the log lines which the assistant reads to answer them, are
 sent to the provider of the agent.** Nothing is sent before you ask something.

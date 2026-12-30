@@ -59,14 +59,20 @@ int main()
         const auto method = message.value( "method" ).toString();
         const auto params = message.value( "params" ).toObject();
         if ( method == "initialize" ) {
+            const QJsonObject capabilities{ { "auth", QJsonObject{ { "logout", QJsonObject{} } } } };
             const QJsonObject login{ { "id", "login" }, { "name", "Log in" } };
             send( { { "id", id },
                     { "result", QJsonObject{ { "protocolVersion", 1 },
+                                             { "agentCapabilities", capabilities },
                                              { "authMethods", QJsonArray{ login } } } } } );
         }
         else if ( method == "authenticate" ) {
             isLoggedIn = true;
             send( { { "id", id }, { "result", QJsonObject{} } } );
+        }
+        else if ( method == "logout" ) {
+            send( { { "id", id },
+                    { "error", QJsonObject{ { "code", 1 }, { "message", "No keychain" } } } } );
         }
         else if ( method == "session/new" && !isLoggedIn ) {
             send( { { "id", id },

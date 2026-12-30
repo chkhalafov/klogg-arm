@@ -37,6 +37,8 @@ class QLabel;
 class QPlainTextEdit;
 class QScrollArea;
 class QTimer;
+class QProcess;
+class QPushButton;
 class QToolButton;
 class QVBoxLayout;
 
@@ -79,6 +81,8 @@ class AssistantPanel : public QFrame {
 
   public Q_SLOTS:
     void newChat();
+    void signIn();
+    void signOut();
     void editSettings();
 
     // The shortcuts of the window take these keys from the texts in the panel.
@@ -100,7 +104,12 @@ class AssistantPanel : public QFrame {
     // Readable text for calls of the log tools, empty for other tools
     static QString logToolTitle( const QString& title, const QJsonObject& input );
 
-    void connectAgent();
+    bool isSignedIn() const;
+    void setSignedIn( bool isSignedIn );
+    void finishSignOut( const QString& error );
+    void resetChat();
+    // Runs the agent for the chat, or only for a login or a logout
+    bool connectAgent( bool isLogin );
     void sendPending();
     void stopTurn();
     void updateState();
@@ -112,8 +121,10 @@ class AssistantPanel : public QFrame {
     void showPermission( const QJsonValue& requestId, const QJsonObject& toolCall,
                          const QJsonArray& options );
     void showLogin( const QJsonArray& methods );
-    void runLogin( const QStringList& command, QFrame* card );
-    void openTerminal( const QStringList& command );
+    void closeLoginCard();
+    void stopLogin();
+    void logIn( const QJsonObject& method );
+    void runLogin( const QStringList& command );
     void showModels( const QJsonArray& options );
     void openLink( const QUrl& url );
     void decide( size_t permission, const QString& optionId, const QString& decision );
@@ -126,11 +137,13 @@ class AssistantPanel : public QFrame {
     QLabel* title_;
     QComboBox* models_;
     QString modelOptionId_;
+    QToolButton* signOutButton_;
     QToolButton* newChatButton_;
     QToolButton* settingsButton_;
     QScrollArea* scrollArea_;
     QVBoxLayout* chatLayout_;
     QLabel* intro_;
+    QPushButton* signInButton_;
     QLabel* status_;
     QPlainTextEdit* input_;
     QToolButton* sendButton_;
@@ -140,6 +153,10 @@ class AssistantPanel : public QFrame {
     std::map<QString, QString> toolTitles_;
     std::vector<Permission> permissions_;
     QPointer<QFrame> loginCard_;
+    QPointer<QProcess> loginProcess_;
+    QTimer* signOutTimer_;
+    bool isSigningIn_ = false;
+    bool isSigningOut_ = false;
     QString pendingText_;
     bool isFirstPrompt_ = true;
     bool isAtEnd_ = true;

@@ -43,6 +43,8 @@ class AcpClient : public QObject {
         QProcessEnvironment environment;
         QString workingDirectory;
         QJsonArray mcpServers;
+        // Asks for a login even if the agent could go on without one
+        bool isLogin = false;
     };
 
     explicit AcpClient( QObject* parent = nullptr );
@@ -56,6 +58,8 @@ class AcpClient : public QObject {
     // Tries to open a session again, after a login outside of klogg
     void openSession();
     void authenticate( const QString& methodId );
+    // Forgets the login, if the agent can do that. Ends with loggedOut.
+    void logOut();
 
     void sendPrompt( const QJsonArray& content );
     // Asks the agent to stop. Permission requests must be answered by the caller.
@@ -70,6 +74,8 @@ class AcpClient : public QObject {
     void stateChanged( AcpClient::State state );
     // Methods as described by the protocol
     void loginRequired( const QJsonArray& methods );
+    // The error is empty if all went well
+    void loggedOut( const QString& error );
     void messageReceived( const QString& text );
     // New tool call, or changed fields of a known one
     void toolCallChanged( const QJsonObject& toolCall );
@@ -100,6 +106,7 @@ class AcpClient : public QObject {
 
     QString sessionId_;
     QJsonArray loginMethods_;
+    bool canLogOut_ = false;
 };
 
 #endif

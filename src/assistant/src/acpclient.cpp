@@ -113,6 +113,16 @@ void AcpClient::start( const Settings& settings )
                      return;
                  }
                  loginMethods_ = result.value( "authMethods" ).toArray();
+                 canLogOut_ = result.value( "agentCapabilities" )
+                                  .toObject()
+                                  .value( "auth" )
+                                  .toObject()
+                                  .contains( "logout" );
+                 if ( settings_.isLogin && !loginMethods_.isEmpty() ) {
+                     setState( State::LoginRequired );
+                     Q_EMIT loginRequired( loginMethods_ );
+                     return;
+                 }
                  openSession();
              } );
 }
@@ -122,6 +132,7 @@ void AcpClient::stop()
     handlers_.clear();
     sessionId_.clear();
     loginMethods_ = {};
+    canLogOut_ = false;
     errorOutput_.clear();
 
     if ( process_ ) {
@@ -180,6 +191,17 @@ void AcpClient::authenticate( const QString& methodId )
                  }
                  openSession();
              } );
+}
+
+void AcpClient::logOut()
+{
+    if ( !canLogOut_ ) {
+        Q_EMIT loggedOut( {} );
+        return;
+    }
+    request( "logout", {}, [ this ]( const auto&, const auto& error ) {
+        Q_EMIT loggedOut( error.isEmpty() ? QString{} : errorText( error ) );
+    } );
 }
 
 void AcpClient::sendPrompt( const QJsonArray& content )

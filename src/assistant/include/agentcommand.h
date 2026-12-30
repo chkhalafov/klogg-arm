@@ -20,6 +20,7 @@
 #ifndef KLOGG_AGENTCOMMAND_H
 #define KLOGG_AGENTCOMMAND_H
 
+#include <map>
 #include <vector>
 
 #include <QProcessEnvironment>
@@ -33,6 +34,13 @@ struct AgentPreset {
     QString name;
     QString command;
     QString installHint;
+
+    // Variables which set where the agent keeps its settings and its login
+    QStringList homeVariables;
+    // Variables with keys which the agent would use without a login
+    QStringList keyVariables;
+    // Arguments to add to the login commands of the agent, by the id of the login method
+    std::map<QString, QStringList> loginArguments;
 };
 
 // The last preset is the custom one, with an empty command
@@ -42,6 +50,13 @@ const AgentPreset& agentPreset( const QString& id );
 // Applications started from the macOS Dock do not get the PATH of the shell, so
 // the usual places for command line tools are added.
 QProcessEnvironment agentEnvironment();
+
+// Folder of klogg with the login and the settings of an agent
+QString agentHome( const AgentPreset& preset );
+
+// Environment in which the agent only knows the login made in klogg. The logins of
+// other applications are left alone, both when signing in and when signing out.
+QProcessEnvironment agentEnvironment( const AgentPreset& preset );
 
 // Splits a command line and finds its program in the PATH of the environment.
 // The result is empty when there is no such program.
