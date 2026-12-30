@@ -91,9 +91,15 @@ generate_product_version(
   ${COPYRIGHT}
 )
 
+# The build number is shown only when there is one
+set(KLOGG_FULL_VERSION ${PROJECT_VERSION})
+if(PROJECT_VERSION_TWEAK GREATER 0)
+  string(APPEND KLOGG_FULL_VERSION ".${PROJECT_VERSION_TWEAK}")
+endif()
+
 add_custom_target(
   generate_version ALL
-  COMMAND ${CMAKE_COMMAND} -DBUILD_VERSION=${PROJECT_VERSION}.${PROJECT_VERSION_TWEAK} -P
+  COMMAND ${CMAKE_COMMAND} -DBUILD_VERSION=${KLOGG_FULL_VERSION} -P
           ${CMAKE_SOURCE_DIR}/cmake/generate_version_h.cmake
   DEPENDS ${ProductVersionResourceFiles}
   SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_version_h.cmake

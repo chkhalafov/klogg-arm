@@ -66,6 +66,9 @@ class QActionGroup;
 class Session;
 class RecentFiles;
 class HighlightersMenu;
+class FileSidebar;
+class QStackedWidget;
+class StartPage;
 
 // Main window of the application, creates menus, toolbar and
 // the CrawlerWidget
@@ -137,6 +140,7 @@ class MainWindow : public QMainWindow {
     void generateDump();
 
     // Change the view settings
+    void toggleSidebarVisibility( bool isVisible );
     void toggleOverviewVisibility( bool isVisible );
     void toggleMainLineNumbersVisibility( bool isVisible );
     void toggleFilteredLineNumbersVisibility( bool isVisible );
@@ -208,12 +212,19 @@ class MainWindow : public QMainWindow {
     void updateFavoritesMenu();
     void updateOpenedFilesMenu();
     void updateHighlightersMenu();
+    void createLayout();
+    void updateSidebarVisibility();
+    void updateHeaderVisibility();
+    void updateSidebarOpenFiles();
+    void updateSidebarFavorites();
+    void updateSidebarRecentFiles();
+    void updateSidebarHighlighters();
     QString strippedName( const QString& fullFileName ) const;
     CrawlerWidget* currentCrawlerWidget() const;
     void displayQuickFindBar( QuickFindMux::QFDirection direction );
     void updateMenuBarFromDocument( const CrawlerWidget* crawler );
     void updateInfoLine();
-    void showInfoLabels( bool show );
+    void clearInfoLabels();
     void logScreenInfo( QScreen* screen );
     void removeFromFavorites( const QString& pathToRemove );
     void removeFromRecent( const QString& pathToRemove );
@@ -241,9 +252,19 @@ class MainWindow : public QMainWindow {
     QLabel* sizeField;
     QLabel* dateField;
     QLabel* encodingField;
-    std::vector<QAction*> infoToolbarSeparators;
 
     QToolBar* toolBar;
+    QMenu* moreMenu;
+    // Only useful when the sidebar is hidden
+    QAction* headerSidebarAction;
+    QAction* headerOpenAction;
+    QAction* headerStopAction;
+    QToolButton* moreButton;
+
+    QWidget* statusStrip;
+    FileSidebar* sidebar;
+    StartPage* startPage;
+    QStackedWidget* pages;
 
     QAction* newWindowAction;
     QAction* openAction;
@@ -260,6 +281,7 @@ class MainWindow : public QMainWindow {
     QAction* openInEditorAction;
     QAction* openClipboardAction;
     QAction* openUrlAction;
+    QAction* sidebarVisibleAction;
     QAction* overviewVisibleAction;
     QAction* lineNumbersVisibleInMainAction;
     QAction* lineNumbersVisibleInFilteredAction;

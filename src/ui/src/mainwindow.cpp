@@ -70,6 +70,8 @@
 #include <QResource>
 #include <QScreen>
 #include <QShortcut>
+#include <QSplitter>
+#include <QStackedWidget>
 #include <QSortFilterProxyModel>
 #include <QStringListModel>
 #include <QTemporaryFile>
@@ -89,6 +91,7 @@
 #include "downloader.h"
 #include "encodings.h"
 #include "favoritefiles.h"
+#include "filesidebar.h"
 #include "highlightersdialog.h"
 #include "highlightersmenu.h"
 #include "issuereporter.h"
@@ -103,6 +106,7 @@
 #include "recentfiles.h"
 #include "sessioninfo.h"
 #include "shortcuts.h"
+#include "startpage.h"
 #include "styles.h"
 #include "tabbedcrawlerwidget.h"
 
@@ -132,6 +136,7 @@ MainWindow::MainWindow( WindowSession session )
     createActions();
     createMenus();
     createToolBars();
+    createLayout();
 
     setAcceptDrops( true );
 
@@ -185,7 +190,9 @@ MainWindow::MainWindow( WindowSession session )
                         SLOT( handleFilteredViewChanged() ) );
 
     // Configure the main tabbed widget
-    mainTabWidget_.setDocumentMode( true );
+    // The document mode draws a line behind the tabs, the modern styles do without
+    mainTabWidget_.setDocumentMode(
+        !StyleManager::isModernStyle( Configuration::get().style() ) );
     mainTabWidget_.setMovable( true );
     // mainTabWidget_.setTabShape( QTabWidget::Triangular );
     mainTabWidget_.setTabsClosable( true );
@@ -219,17 +226,6 @@ MainWindow::MainWindow( WindowSession session )
     connect( &quickFindMux_, SIGNAL( clearNotification() ), &quickFindWidget_,
              SLOT( clearNotification() ) );
 
-    // Construct the QuickFind bar
-    quickFindWidget_.hide();
-
-    QWidget* central_widget = new QWidget();
-    auto* main_layout = new QVBoxLayout();
-    main_layout->setContentsMargins( 0, 0, 0, 0 );
-    main_layout->addWidget( &mainTabWidget_ );
-    main_layout->addWidget( &quickFindWidget_ );
-    central_widget->setLayout( main_layout );
-
-    setCentralWidget( central_widget );
 
     updateTitleBar( "" );
     loadIcons();
@@ -307,6 +303,10 @@ void MainWindow::reTranslateUI()
     toolBar->setToolTip(
         QApplication::translate( "klogg::mainwindow::toolbar", toolbar::toolbarTitle ) );
 
+    moreButton->setToolTip( tr( "More" ) );
+    sidebar->reTranslateUI();
+    startPage->reTranslateUI();
+
     // action
     auto transAction = []( const char* text ) -> auto {
         return QApplication::translate( "klogg::mainwindow::action", text );
@@ -359,6 +359,7 @@ void MainWindow::reTranslateUI()
     openUrlAction->setText( transAction( action::openUrlText ) );
     openUrlAction->setStatusTip( transAction( action::openUrlStatusTip ) );
 
+    sidebarVisibleAction->setText( transAction( action::sidebarVisibleText ) );
     overviewVisibleAction->setText( transAction( action::overviewVisibleText ) );
 
     lineNumbersVisibleInMainAction->setText( transAction( action::lineNumbersVisibleInMainText ) );
@@ -542,6 +543,11 @@ void MainWindow::createActions()
     openUrlAction = new QAction( tr( action::openUrlText ), this );
     openUrlAction->setStatusTip( tr( action::openUrlStatusTip ) );
     connect( openUrlAction, &QAction::triggered, this, [ this ]( auto ) { this->openUrl(); } );
+
+    sidebarVisibleAction = new QAction( tr( action::sidebarVisibleText ), this );
+    sidebarVisibleAction->setCheckable( true );
+    sidebarVisibleAction->setChecked( config.isSidebarVisible() );
+    connect( sidebarVisibleAction, &QAction::toggled, this, &MainWindow::toggleSidebarVisibility );
 
     overviewVisibleAction = new QAction( tr( action::overviewVisibleText ), this );
     overviewVisibleAction->setCheckable( true );
@@ -736,6 +742,8 @@ void MainWindow::loadIcons()
     showScratchPadAction->setIcon( iconLoader_.load( "icons8-create" ) );
     addToFavoritesAction->setIcon( iconLoader_.load( "icons8-star" ) );
     addToFavoritesMenuAction->setIcon( iconLoader_.load( "icons8-star" ) );
+    sidebarVisibleAction->setIcon( iconLoader_.load( "sidebar" ) );
+    moreButton->setIcon( iconLoader_.load( "more" ) );
 }
 
 void MainWindow::createMenus()
@@ -785,6 +793,7 @@ void MainWindow::createMenus()
     viewMenu = menuBar()->addMenu( tr( menu::viewTitle ) );
     openedFilesMenu = viewMenu->addMenu( tr( menu::openedFilesTitle ) );
     viewMenu->addSeparator();
+    viewMenu->addAction( sidebarVisibleAction );
     viewMenu->addAction( overviewVisibleAction );
     viewMenu->addSeparator();
     viewMenu->addAction( lineNumbersVisibleInMainAction );
@@ -805,6 +814,7 @@ void MainWindow::createMenus()
         if ( crawler != nullptr ) {
             crawler->applyConfiguration();
         }
+        updateSidebarHighlighters();
     } );
 
     toolsMenu->addAction( predefinedFiltersDialogAction );
@@ -834,49 +844,163 @@ void MainWindow::createMenus()
 void MainWindow::createToolBars()
 {
     infoLine = new PathLine();
-    infoLine->setFrameStyle( QFrame::StyledPanel );
-    infoLine->setFrameShadow( QFrame::Sunken );
-    infoLine->setLineWidth( 0 );
-    infoLine->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Minimum );
+    // Not inherited from the toolbar, the loading gauge is painted on this color
+    infoLine->setBackgroundRole( QPalette::Window );
+    infoLine->setForegroundRole( QPalette::PlaceholderText );
+    infoLine->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Fixed );
+
+    auto* fileInfo = new QWidget();
+    fileInfo->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed );
+    auto* fileInfoLayout = new QVBoxLayout( fileInfo );
+    fileInfoLayout->setContentsMargins( 6, 7, 6, 7 );
+    fileInfoLayout->addWidget( infoLine );
 
     sizeField = new QLabel();
-    sizeField->setAlignment( Qt::AlignHCenter | Qt::AlignVCenter );
-
     dateField = new QLabel();
-    dateField->setAlignment( Qt::AlignHCenter | Qt::AlignVCenter );
-
     encodingField = new QLabel();
-    dateField->setAlignment( Qt::AlignHCenter | Qt::AlignVCenter );
-
     lineNbField = new QLabel();
-    lineNbField->setAlignment( Qt::AlignRight | Qt::AlignVCenter );
-    lineNbField->setContentsMargins( 2, 0, 2, 0 );
 
-    toolBar = addToolBar( QApplication::translate( "klogg::mainwindow::toolbar",
-                                                   klogg::mainwindow::toolbar::toolbarTitle ) );
+    moreMenu = new QMenu( this );
+    moreMenu->addAction( textWrapAction );
+    moreMenu->addAction( overviewVisibleAction );
+    moreMenu->addAction( lineNumbersVisibleInMainAction );
+    moreMenu->addAction( lineNumbersVisibleInFilteredAction );
+    moreMenu->addSeparator();
+    moreMenu->addAction( findAction );
+    moreMenu->addAction( goToLineAction );
+    moreMenu->addSeparator();
+    moreMenu->addAction( copyPathToClipboardAction );
+    moreMenu->addAction( openContainingFolderAction );
+    moreMenu->addAction( openInEditorAction );
+    moreMenu->addSeparator();
+    moreMenu->addAction( optionsAction );
+
+    moreButton = new QToolButton();
+    moreButton->setMenu( moreMenu );
+    moreButton->setPopupMode( QToolButton::InstantPopup );
+    moreButton->setFocusPolicy( Qt::TabFocus );
+
+    toolBar = new QToolBar();
+    toolBar->setObjectName( "headerBar" );
     toolBar->setIconSize( QSize( 16, 16 ) );
     toolBar->setMovable( false );
-    toolBar->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Minimum );
-    toolBar->addAction( openAction );
-    toolBar->addAction( reloadAction );
-    toolBar->addAction( followAction );
-    toolBar->addAction( addToFavoritesAction );
-    toolBar->addWidget( infoLine );
-    toolBar->addAction( stopAction );
+    toolBar->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed );
 
-    infoToolbarSeparators.reserve( 5 );
-    infoToolbarSeparators.push_back( toolBar->addSeparator() );
-    toolBar->addWidget( sizeField );
-    infoToolbarSeparators.push_back( toolBar->addSeparator() );
-    toolBar->addWidget( dateField );
-    infoToolbarSeparators.push_back( toolBar->addSeparator() );
-    toolBar->addWidget( encodingField );
-    infoToolbarSeparators.push_back( toolBar->addSeparator() );
-    toolBar->addWidget( lineNbField );
-    infoToolbarSeparators.push_back( toolBar->addSeparator() );
-    toolBar->addAction( showScratchPadAction );
+    // The toolbar owns the visibility of the actions behind its widgets, so that
+    // hiding a button does not disable the menu entry and shortcut of its action
+    const auto addButton = [ this ]( QAction* action ) {
+        auto* button = new QToolButton();
+        button->setDefaultAction( action );
+        button->setFocusPolicy( Qt::TabFocus );
+        return toolBar->addWidget( button );
+    };
 
-    showInfoLabels( false );
+    headerSidebarAction = addButton( sidebarVisibleAction );
+    headerOpenAction = addButton( openAction );
+    toolBar->addWidget( fileInfo );
+    headerStopAction = addButton( stopAction );
+    // Keeps the shortcut working while the button is hidden
+    addAction( stopAction );
+
+    auto* followButton = new QToolButton();
+    followButton->setDefaultAction( followAction );
+    followButton->setToolButtonStyle( Qt::ToolButtonTextBesideIcon );
+    followButton->setFocusPolicy( Qt::TabFocus );
+    toolBar->addWidget( followButton );
+
+    addButton( reloadAction );
+    addButton( addToFavoritesAction );
+    addButton( showScratchPadAction );
+    toolBar->addWidget( moreButton );
+
+    headerStopAction->setVisible( false );
+
+    statusStrip = new QFrame();
+    statusStrip->setObjectName( "statusStrip" );
+    auto* statusLayout = new QHBoxLayout( statusStrip );
+    statusLayout->setContentsMargins( 14, 5, 14, 5 );
+    statusLayout->setSpacing( 20 );
+    statusLayout->addWidget( lineNbField );
+    statusLayout->addStretch();
+    statusLayout->addWidget( sizeField );
+    statusLayout->addWidget( encodingField );
+    statusLayout->addWidget( dateField );
+
+    clearInfoLabels();
+}
+
+void MainWindow::createLayout()
+{
+    quickFindWidget_.hide();
+
+    sidebar = new FileSidebar( sidebarVisibleAction, openAction, highlightersMenu );
+    startPage = new StartPage( openAction, openUrlAction, openClipboardAction );
+
+    auto* filePage = new QWidget();
+    auto* fileLayout = new QVBoxLayout( filePage );
+    fileLayout->setContentsMargins( 0, 0, 0, 0 );
+    fileLayout->setSpacing( 0 );
+    fileLayout->addWidget( &mainTabWidget_, 1 );
+    fileLayout->addWidget( &quickFindWidget_ );
+    fileLayout->addWidget( statusStrip );
+
+    pages = new QStackedWidget();
+    pages->addWidget( startPage );
+    pages->addWidget( filePage );
+
+    auto* content = new QWidget();
+    auto* contentLayout = new QVBoxLayout( content );
+    contentLayout->setContentsMargins( 0, 0, 0, 0 );
+    contentLayout->setSpacing( 0 );
+    contentLayout->addWidget( toolBar );
+    contentLayout->addWidget( pages, 1 );
+
+    auto* splitter = new QSplitter();
+    splitter->setHandleWidth( 1 );
+    splitter->setChildrenCollapsible( false );
+    splitter->addWidget( sidebar );
+    splitter->addWidget( content );
+    splitter->setStretchFactor( 0, 0 );
+    splitter->setStretchFactor( 1, 1 );
+    splitter->setSizes( { 236, 1000 } );
+    setCentralWidget( splitter );
+
+    connect( sidebar->openFiles(), &FileList::entryActivated, this,
+             [ this ]( int row ) { mainTabWidget_.setCurrentIndex( row ); } );
+    connect( sidebar->openFiles(), &FileList::closeRequested, this,
+             [ this ]( int row ) { closeTab( row, ActionInitiator::User ); } );
+    connect( sidebar->openFiles(), &FileList::moveRequested, this,
+             [ this ]( int from, int to ) { mainTabWidget_.tabBar()->moveTab( from, to ); } );
+    connect( sidebar->openFiles(), &FileList::entryMenuRequested, &mainTabWidget_,
+             &TabbedCrawlerWidget::showContextMenu );
+
+    // Goes through the menu actions, so that unreadable files are handled the same way
+    const auto triggerActionFor = []( const QActionGroup* group, const QString& path ) {
+        const auto actions = group->actions();
+        const auto action
+            = std::find_if( actions.begin(), actions.end(), [ &path ]( const auto* candidate ) {
+                  return candidate->data().toString() == path;
+              } );
+        if ( action != actions.end() ) {
+            ( *action )->trigger();
+        }
+    };
+    connect( sidebar, &FileSidebar::favoriteActivated, this,
+             [ this, triggerActionFor ]( const QString& path ) {
+                 triggerActionFor( favoritesGroup, path );
+             } );
+    const auto openRecent = [ this, triggerActionFor ]( const QString& path ) {
+        triggerActionFor( recentFilesGroup, path );
+    };
+    connect( sidebar, &FileSidebar::recentFileActivated, this, openRecent );
+    connect( startPage, &StartPage::recentFileActivated, this, openRecent );
+
+    // Queued, because the list may be in the middle of handling the event
+    // which caused the change
+    connect( &mainTabWidget_, &TabbedCrawlerWidget::tabsChanged, this,
+             &MainWindow::updateSidebarOpenFiles, Qt::QueuedConnection );
+
+    updateSidebarVisibility();
 }
 
 void MainWindow::createTrayIcon()
@@ -1289,6 +1413,14 @@ void MainWindow::encodingChanged( QAction* action )
     }
 }
 
+void MainWindow::toggleSidebarVisibility( bool isVisible )
+{
+    auto& config = Configuration::get();
+    config.setSidebarVisible( isVisible );
+    config.save();
+    updateSidebarVisibility();
+}
+
 void MainWindow::toggleOverviewVisibility( bool isVisible )
 {
     auto& config = Configuration::get();
@@ -1382,9 +1514,10 @@ void MainWindow::updateLoadingProgress( int progress )
         infoLine->setText( current_file + tr( " - Indexing lines... (%1 %)" ).arg( progress ) );
         infoLine->displayGauge( progress );
 
-        showInfoLabels( false );
+        clearInfoLabels();
 
         stopAction->setEnabled( true );
+        headerStopAction->setVisible( true );
         reloadAction->setEnabled( false );
     }
 }
@@ -1400,14 +1533,16 @@ void MainWindow::handleLoadingFinished( LoadingStatus status )
         updateInfoLine();
 
         infoLine->hideGauge();
-        showInfoLabels( true );
         stopAction->setEnabled( false );
+        headerStopAction->setVisible( false );
         reloadAction->setEnabled( true );
 
         lineNumberHandler( 0_lnum, LinesCount( 0 ), LineColumn( 0 ), LineLength( 0 ) );
 
         // Now everything is ready, we can finally show the file!
         currentCrawlerWidget()->show();
+
+        updateSidebarOpenFiles();
     }
     else {
         if ( status == LoadingStatus::NoMemory ) {
@@ -1472,6 +1607,7 @@ void MainWindow::currentTabChanged( int index )
         updateFavoritesMenu();
 
         editMenu->setEnabled( true );
+        pages->setCurrentIndex( 1 );
     }
     else {
         // No tab left
@@ -1480,14 +1616,20 @@ void MainWindow::currentTabChanged( int index )
 
         infoLine->hideGauge();
         infoLine->clear();
-        showInfoLabels( false );
+        clearInfoLabels();
 
         updateTitleBar( QString() );
+        headerStopAction->setVisible( false );
+        pages->setCurrentIndex( 0 );
 
         editMenu->setEnabled( false );
         addToFavoritesAction->setEnabled( false );
         addToFavoritesMenuAction->setEnabled( false );
     }
+
+    updateHeaderVisibility();
+    // The sidebar may be in the middle of handling the click which got us here
+    dispatchToObject( [ this ] { updateSidebarOpenFiles(); }, this );
 }
 
 void MainWindow::changeQFPattern( const QString& newPattern )
@@ -1875,6 +2017,8 @@ void MainWindow::updateRecentFileActions()
     }
 
     // separatorAction->setVisible(!recentFiles.isEmpty());
+
+    updateSidebarRecentFiles();
 }
 
 // Clear the list of the recent files
@@ -1967,6 +2111,77 @@ void MainWindow::updateHighlightersMenu()
     highlightersMenu->createHighlightersMenu();
     highlightersMenu->addAction( editHighlightersAction, true );
     highlightersMenu->populateHighlightersMenu();
+    updateSidebarHighlighters();
+}
+
+void MainWindow::updateSidebarVisibility()
+{
+    const auto isVisible = sidebarVisibleAction->isChecked();
+    sidebar->setVisible( isVisible );
+    headerSidebarAction->setVisible( !isVisible );
+    headerOpenAction->setVisible( !isVisible );
+    // Without the sidebar, tabs are the way to switch between files
+    mainTabWidget_.setTabBarSuppressed( isVisible );
+    updateHeaderVisibility();
+}
+
+void MainWindow::updateHeaderVisibility()
+{
+    // The start page has its own buttons, but there must be a way to get the sidebar back
+    toolBar->setVisible( mainTabWidget_.count() > 0 || !sidebarVisibleAction->isChecked() );
+}
+
+void MainWindow::updateSidebarOpenFiles()
+{
+    std::vector<FileListEntry> entries;
+    for ( int i = 0; i < mainTabWidget_.count(); ++i ) {
+        const auto* view = qobject_cast<const CrawlerWidget*>( mainTabWidget_.widget( i ) );
+        uint64_t fileSize{};
+        uint64_t fileNbLine{};
+        QDateTime lastModified;
+        session_.getFileInfo( view, &fileSize, &fileNbLine, &lastModified );
+
+        entries.push_back( { mainTabWidget_.tabBar()->tabText( i ), readableSize( fileSize ),
+                             mainTabWidget_.tabToolTip( i ), mainTabWidget_.tabDataStatus( i ) } );
+    }
+    sidebar->setOpenFiles( entries, mainTabWidget_.currentIndex() );
+}
+
+void MainWindow::updateSidebarFavorites()
+{
+    std::vector<FileListEntry> entries;
+    for ( const auto& file : FavoriteFiles::get().favorites() ) {
+        entries.push_back( { file.displayName(), {}, file.fullPath() } );
+    }
+    sidebar->setFavorites( entries );
+}
+
+void MainWindow::updateSidebarRecentFiles()
+{
+    std::vector<FileListEntry> entries;
+    std::vector<FileListEntry> entriesWithFolder;
+    const auto& recentFiles = RecentFiles::get();
+    const auto paths = recentFiles.recentFiles().mid( 0, recentFiles.getNumberItemsToShow() );
+    for ( const auto& path : paths ) {
+        entries.push_back( { strippedName( path ), {}, path } );
+        entriesWithFolder.push_back(
+            { strippedName( path ), QDir::toNativeSeparators( QFileInfo( path ).path() ), path } );
+    }
+    sidebar->setRecentFiles( entries );
+    startPage->setRecentFiles( entriesWithFolder );
+}
+
+void MainWindow::updateSidebarHighlighters()
+{
+    const auto& collection = HighlighterSetCollection::get();
+    const auto activeSetIds = collection.activeSetIds();
+    QStringList names;
+    for ( const auto& set : collection.highlighterSets() ) {
+        if ( activeSetIds.contains( set.id() ) ) {
+            names << set.name();
+        }
+    }
+    sidebar->setActiveHighlighters( names );
 }
 
 void MainWindow::updateFavoritesMenu()
@@ -2015,6 +2230,8 @@ void MainWindow::updateFavoritesMenu()
         action->setToolTip( file.nativeFullPath() );
         action->setData( file.fullPath() );
     }
+
+    updateSidebarFavorites();
 }
 
 void MainWindow::addToFavorites()
@@ -2168,17 +2385,12 @@ void MainWindow::selectOpenedFile()
     selectFileDialog.release();
 }
 
-void MainWindow::showInfoLabels( bool show )
+void MainWindow::clearInfoLabels()
 {
-    for ( auto separator : infoToolbarSeparators ) {
-        separator->setVisible( show );
-    }
-    if ( !show ) {
-        sizeField->clear();
-        dateField->clear();
-        encodingField->clear();
-        lineNbField->clear();
-    }
+    sizeField->clear();
+    dateField->clear();
+    encodingField->clear();
+    lineNbField->clear();
 }
 
 // Write settings to permanent storage

@@ -20,11 +20,38 @@
 #include <QApplication>
 #include <QPalette>
 #include <QStyleFactory>
+#include <QStyleHints>
 #include <qcolor.h>
 
 #include "configuration.h"
 #include "log.h"
 #include "styles.h"
+#include "theme.h"
+
+namespace {
+
+bool isSystemDark()
+{
+#if QT_VERSION >= QT_VERSION_CHECK( 6, 5, 0 )
+    const auto scheme = QGuiApplication::styleHints()->colorScheme();
+    if ( scheme != Qt::ColorScheme::Unknown ) {
+        return scheme == Qt::ColorScheme::Dark;
+    }
+#endif
+    // Not the application palette: it may already be ours
+    static const auto isDark = QPalette().color( QPalette::Window ).lightness() < 128;
+    return isDark;
+}
+
+void applyModernStyle( bool isDark )
+{
+    const auto& colors = isDark ? ThemeColors::dark() : ThemeColors::light();
+    qApp->setStyle( QStyleFactory::create( StyleManager::FusionKey ) );
+    qApp->setPalette( colors.palette() );
+    qApp->setStyleSheet( colors.styleSheet() );
+}
+
+} // namespace
 
 QStringList StyleManager::availableStyles()
 {
@@ -44,6 +71,7 @@ QStringList StyleManager::availableStyles()
 
     styles.erase( removedStyles, styles.end() );
 
+    styles << ModernKey << ModernLightKey << ModernDarkKey;
     styles << DarkStyleKey;
 
 #ifndef Q_OS_MACOS
@@ -59,20 +87,58 @@ QStringList StyleManager::availableStyles()
 
 QString StyleManager::defaultPlatformStyle()
 {
+    return ModernKey;
+}
+
+bool StyleManager::isModernStyle( const QString& style )
+{
+    return style == ModernKey || style == ModernLightKey || style == ModernDarkKey;
+}
+
+QString StyleManager::migrateStyle( const QString& style )
+{
+    if ( style == DarkStyleKey ) {
+        return ModernDarkKey;
+    }
+
 #if defined( Q_OS_WIN )
-    return VistaKey;
+    const auto wasDefault = style == VistaKey;
 #elif defined( Q_OS_MACOS )
-    return MacintoshKey;
+    // Qt 5 calls the native style "macintosh", Qt 6 calls it "macOS"
+    const auto wasDefault
+        = style == MacintoshKey || style.compare( QLatin1String( "macos" ), Qt::CaseInsensitive ) == 0;
 #else
-    return FusionKey;
+    const auto wasDefault = style == FusionKey;
 #endif
+    return wasDefault ? QString{ ModernKey } : style;
 }
 
 void StyleManager::applyStyle( const QString& style )
 {
     LOG_INFO << "Setting style to " << style;
 
-    if ( style == DarkStyleKey || style == DarkWindowsStyleKey ) {
+    if ( isModernStyle( style ) ) {
+#if QT_VERSION >= QT_VERSION_CHECK( 6, 8, 0 )
+        // Keeps the title bar and native dialogs in line with the window
+        auto* hints = QGuiApplication::styleHints();
+        if ( style == ModernKey ) {
+            hints->unsetColorScheme();
+        }
+        else {
+            hints->setColorScheme( style == ModernDarkKey ? Qt::ColorScheme::Dark
+                                                          : Qt::ColorScheme::Light );
+        }
+#endif
+        applyModernStyle( style == ModernDarkKey || ( style == ModernKey && isSystemDark() ) );
+
+#if QT_VERSION >= QT_VERSION_CHECK( 6, 5, 0 )
+        if ( style == ModernKey ) {
+            QObject::connect( QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, qApp,
+                              []( Qt::ColorScheme ) { applyModernStyle( isSystemDark() ); } );
+        }
+#endif
+    }
+    else if ( style == DarkStyleKey || style == DarkWindowsStyleKey ) {
         const auto palette = Configuration::get().darkPalette();
 
         QPalette darkPalette;

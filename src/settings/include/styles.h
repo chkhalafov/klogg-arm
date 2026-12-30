@@ -25,6 +25,11 @@
 
 struct StyleManager {
 
+    // Follows the light or dark appearance of the system
+    static constexpr QLatin1String ModernKey = QLatin1String( "Modern", 6 );
+    static constexpr QLatin1String ModernLightKey = QLatin1String( "Modern Light", 12 );
+    static constexpr QLatin1String ModernDarkKey = QLatin1String( "Modern Dark", 11 );
+
     static constexpr QLatin1String DarkStyleKey = QLatin1String( "Dark", 4 );
     static constexpr QLatin1String DarkWindowsStyleKey = QLatin1String( "Windows Dark", 12 );
     static constexpr QLatin1String VistaKey = QLatin1String( "WindowsVista", 12 );
@@ -37,6 +42,11 @@ struct StyleManager {
 
     static QStringList availableStyles();
     static QString defaultPlatformStyle();
+    static bool isModernStyle( const QString& style );
+
+    // Style to use for settings saved before the modern styles existed.
+    // Styles which were picked on purpose are kept.
+    static QString migrateStyle( const QString& style );
 
     static void applyStyle( const QString& style );
 };

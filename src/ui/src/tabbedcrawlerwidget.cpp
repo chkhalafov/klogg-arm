@@ -97,12 +97,16 @@ TabbedCrawlerWidget::TabbedCrawlerWidget()
         tabCloseButtonStyle = tabCloseButtonStyle.arg( "" );
     }
 
-    myTabBar_.setStyleSheet( tabStyle.append( tabCloseButtonStyle ) );
+    // The modern styles come with their own tabs
+    if ( !StyleManager::isModernStyle( config.style() ) ) {
+        myTabBar_.setStyleSheet( tabStyle.append( tabCloseButtonStyle ) );
+    }
 
     setTabBar( &myTabBar_ );
     myTabBar_.hide();
 
     myTabBar_.setContextMenuPolicy( Qt::CustomContextMenu );
+    connect( &myTabBar_, &QTabBar::tabMoved, this, &TabbedCrawlerWidget::tabsChanged );
     connect( &myTabBar_, &CrawlerTabBar::showTabContextMenu, this,
              &TabbedCrawlerWidget::showContextMenu );
 
@@ -144,16 +148,32 @@ void TabbedCrawlerWidget::addTabBarItem( int index, const QString& fileName )
 
     setCurrentIndex( index );
 
-    if ( count() > 1 )
-        myTabBar_.show();
+    updateTabBarVisibility();
+    Q_EMIT tabsChanged();
 }
 
 void TabbedCrawlerWidget::removeCrawler( int index )
 {
     QTabWidget::removeTab( index );
 
-    if ( count() <= 1 )
-        myTabBar_.hide();
+    updateTabBarVisibility();
+    Q_EMIT tabsChanged();
+}
+
+void TabbedCrawlerWidget::setTabBarSuppressed( bool isSuppressed )
+{
+    isTabBarSuppressed_ = isSuppressed;
+    updateTabBarVisibility();
+}
+
+void TabbedCrawlerWidget::updateTabBarVisibility()
+{
+    myTabBar_.setVisible( count() > 1 && !isTabBarSuppressed_ );
+}
+
+DataStatus TabbedCrawlerWidget::tabDataStatus( int index ) const
+{
+    return static_cast<DataStatus>( myTabBar_.tabData( index ).toMap()[ StatusKey ].toInt() );
 }
 
 void TabbedCrawlerWidget::mouseReleaseEvent( QMouseEvent* event )
@@ -194,8 +214,11 @@ void TabbedCrawlerWidget::showContextMenu( int tab, QPoint globalPoint )
     QMenu menu( this );
     auto closeThis = menu.addAction( tr( "Close this" ) );
     auto closeOthers = menu.addAction( tr( "Close others" ) );
-    auto closeLeft = menu.addAction( tr( "Close to the left" ) );
-    auto closeRight = menu.addAction( tr( "Close to the right" ) );
+    // Without the tab bar the files are listed from top to bottom
+    auto closeLeft = menu.addAction( isTabBarSuppressed_ ? tr( "Close all above" )
+                                                         : tr( "Close to the left" ) );
+    auto closeRight = menu.addAction( isTabBarSuppressed_ ? tr( "Close all below" )
+                                                          : tr( "Close to the right" ) );
     auto closeAll = menu.addAction( tr( "Close all" ) );
     menu.addSeparator();
     auto copyFullPath = menu.addAction( tr( "Copy full path" ) );
@@ -262,6 +285,7 @@ void TabbedCrawlerWidget::showContextMenu( int tab, QPoint globalPoint )
             else {
                 myTabBar_.setTabText( tab, std::move( newName ) );
             }
+            Q_EMIT tabsChanged();
         }
     } );
 
@@ -269,6 +293,7 @@ void TabbedCrawlerWidget::showContextMenu( int tab, QPoint globalPoint )
         const auto tabPath = tabPathAt( tab );
         TabNameMapping::getSynced().setTabName( tabPath, "" ).save();
         myTabBar_.setTabText( tab, QFileInfo( tabPath ).fileName() );
+        Q_EMIT tabsChanged();
     } );
 
     menu.exec( globalPoint );
@@ -344,4 +369,5 @@ void TabbedCrawlerWidget::setTabDataStatus( int index, DataStatus status )
     myTabBar_.setTabData( index, tabData );
 
     updateIcon( index );
+    Q_EMIT tabsChanged();
 }

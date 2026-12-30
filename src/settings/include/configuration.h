@@ -261,6 +261,14 @@ class Configuration final : public Persistable<Configuration> {
     }
 
     // View settings
+    bool isSidebarVisible() const
+    {
+        return sidebarVisible_;
+    }
+    void setSidebarVisible( bool isVisible )
+    {
+        sidebarVisible_ = isVisible;
+    }
     bool isOverviewVisible() const
     {
         return overviewVisible_;
@@ -559,6 +567,7 @@ class Configuration final : public Persistable<Configuration> {
 
     // View settings
     bool overviewVisible_ = true;
+    bool sidebarVisible_ = true;
     bool lineNumbersVisibleInMain_ = false;
     bool lineNumbersVisibleInFiltered_ = true;
     bool minimizeToTray_ = false;

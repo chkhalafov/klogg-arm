@@ -27,6 +27,7 @@
 #include "log.h"
 
 #include "overviewwidget.h"
+#include "theme.h"
 
 #include "overview.h"
 
@@ -141,8 +142,7 @@ OverviewWidget::OverviewWidget( QWidget* parent )
 
 void OverviewWidget::paintEvent( QPaintEvent* /* paintEvent */ )
 {
-    static const QColor match_color( "red" );
-    static const QColor mark_color( "dodgerblue" );
+    const auto& colors = ThemeColors::current();
 
     static const QPixmap highlight_pixmap[] = {
         QPixmap( highlight_xpm[ 0 ] ), QPixmap( highlight_xpm[ 1 ] ), QPixmap( highlight_xpm[ 2 ] ),
@@ -157,14 +157,16 @@ void OverviewWidget::paintEvent( QPaintEvent* /* paintEvent */ )
     {
         QPainter painter( this );
 
-        painter.fillRect( painter.viewport(), painter.background() );
+        painter.fillRect( rect(), palette().color( QPalette::Base ) );
 
-        // The line separating from the main view
-        painter.setPen( palette().color( QPalette::Text ) );
-        painter.drawLine( 0, 0, 0, height() );
+        painter.setRenderHint( QPainter::Antialiasing );
+        painter.setPen( Qt::NoPen );
+        painter.setBrush( colors.sidebar );
+        painter.drawRoundedRect( QRectF( rect() ).adjusted( 3, 0, -3, 0 ), 5, 5 );
+        painter.setRenderHint( QPainter::Antialiasing, false );
 
         // The 'match' lines
-        painter.setPen( match_color );
+        painter.setPen( colors.match );
         const auto matchLines = *( overview_->getMatchLines() );
         for ( const auto& line : matchLines ) {
             painter.setOpacity( ( 1.0 / Overview::WeightedLine::WEIGHT_STEPS )
@@ -175,7 +177,7 @@ void OverviewWidget::paintEvent( QPaintEvent* /* paintEvent */ )
         }
 
         // The 'mark' lines
-        painter.setPen( mark_color );
+        painter.setPen( colors.accent );
         const auto markLines = *( overview_->getMarkLines() );
         for ( const auto& line : markLines ) {
             painter.setOpacity( ( 1.0 / Overview::WeightedLine::WEIGHT_STEPS )
@@ -185,12 +187,15 @@ void OverviewWidget::paintEvent( QPaintEvent* /* paintEvent */ )
                               line.position() );
         }
 
-        // The 'view' lines
+        // The part of the file in view
         painter.setOpacity( 1 );
-        painter.setPen( palette().color( QPalette::Text ) );
         std::pair<int, int> viewLines = overview_->getViewLines();
-        painter.drawLine( 1, viewLines.first, width(), viewLines.first );
-        painter.drawLine( 1, viewLines.second, width(), viewLines.second );
+        auto viewFill = colors.accent;
+        viewFill.setAlpha( 40 );
+        painter.setPen( colors.accent );
+        painter.setBrush( viewFill );
+        painter.drawRect( 3, viewLines.first, width() - 7,
+                          std::max( viewLines.second - viewLines.first, 2 ) );
 
         // The highlight
         if ( highlightedLine_ ) {
