@@ -264,7 +264,8 @@ New tabs can be opened in Scratchpad using the `Ctrl+N` hotkey.
 
 `View->Show AI assistant` opens a chat about the logs which are open in the
 window. The assistant can list the open files, read and search them, scroll
-the view to a line and run a search for you. It cannot change the files.
+the view to a line and run a search for you. These tools cannot
+change the files.
 
 *klogg* does not talk to AI providers itself. It starts an AI agent on your
 computer which speaks the [Agent Client Protocol](https://agentclientprotocol.com):
@@ -285,7 +286,7 @@ does not see it.
 
 *klogg* never signs in on its own: logins of other applications, such as the
 Copilot CLI in your terminal or the GitHub CLI, and keys in environment variables
-are not used. `Sign out` removes the login and the chat. If you use the same
+are not used. `Sign out` removes the login, your chats stay. If you use the same
 account in the Copilot CLI outside of *klogg*, you may have to sign in there again.
 A custom command uses whatever login it has itself.
 
@@ -294,13 +295,22 @@ sent to the provider of the agent.** Nothing is sent before you ask something.
 
 Below the question you choose what the assistant may do without asking, the model
 and its effort. The choices come from the agent, and *klogg* uses them for new chats
-too. With `Allow all` the assistant uses your MCP servers without asking, so be
-careful with servers which can change something. By default GitHub Copilot is started
-without the permission to run commands and to write files, `Allow all` does not
-change that.
+too.
 
-The clock button shows earlier chats. The agent keeps them on your computer until
-you sign out. All chats use the same login.
+The assistant can also run commands on your computer, such as a Python script, and
+write files. It does this with the rights of your user, and asks each time before it
+does. **With `Allow all` it does not ask**, neither for commands nor for your MCP servers,
+and this stays on for later chats until you change it back. Logs can contain text from
+others which tries to mislead the assistant, so only use it with logs you trust. To
+forbid commands and writing for GitHub Copilot, set the command in the settings to
+`copilot --acp --allow-tool=klogg --deny-tool=shell --deny-tool=write`.
+
+The clock button shows earlier chats. *klogg* keeps them on your computer, in the folder
+`chats` next to `mcp.json`, also after you sign out. All chats use the same login. You
+can go on with a chat after you have signed in to another agent. Your next question then
+also sends the earlier questions and answers to its provider, but not what the tools
+returned. Agents keep their own copy of the chats, which *klogg* cannot delete for all
+of them.
 
 #### MCP servers
 

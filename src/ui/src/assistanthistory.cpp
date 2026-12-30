@@ -100,7 +100,7 @@ int AssistantHistory::count() const
     return count_;
 }
 
-void AssistantHistory::setSessions( const QJsonArray& sessions, bool canDelete )
+void AssistantHistory::setSessions( const QJsonArray& sessions )
 {
     while ( auto* item = layout_->takeAt( 0 ) ) {
         if ( item->widget() ) {
@@ -141,20 +141,19 @@ void AssistantHistory::setSessions( const QJsonArray& sessions, bool canDelete )
         auto* labels = new QVBoxLayout;
         labels->setSpacing( 1 );
         labels->addWidget( new ElidedLabel( text ) );
-        auto* ageLabel = new ElidedLabel( age( time ) );
+        auto* ageLabel = new ElidedLabel(
+            QStringList{ age( time ), session.value( "agent" ).toString() }.join( " \u00b7 " ) );
         ageLabel->setObjectName( "assistantHint" );
         labels->addWidget( ageLabel );
         auto* rowLayout = new QHBoxLayout( row );
         rowLayout->setContentsMargins( 8, 5, 4, 5 );
         rowLayout->addLayout( labels, 1 );
-        if ( canDelete ) {
-            auto* deleteButton = new QToolButton;
-            deleteButton->setText( QStringLiteral( "\u2715" ) );
-            deleteButton->setToolTip( tr( "Delete this chat" ) );
-            rowLayout->addWidget( deleteButton );
-            connect( deleteButton, &QToolButton::clicked, this,
-                     [ this, id ] { Q_EMIT deletionRequested( id ); } );
-        }
+        auto* deleteButton = new QToolButton;
+        deleteButton->setText( QStringLiteral( "\u2715" ) );
+        deleteButton->setToolTip( tr( "Delete this chat" ) );
+        rowLayout->addWidget( deleteButton );
+        connect( deleteButton, &QToolButton::clicked, this,
+                 [ this, id ] { Q_EMIT deletionRequested( id ); } );
         row->setContentSize( { 0, 2 * fontMetrics().lineSpacing() + 16 } );
         layout_->addWidget( row );
         connect( row, &QPushButton::clicked, this, [ this, id ] { Q_EMIT picked( id ); } );

@@ -28,6 +28,7 @@
 #include <QTextBrowser>
 
 #include "acpclient.h"
+#include "chatstore.h"
 
 class LogToolsContext;
 class LogToolsServer;
@@ -117,6 +118,7 @@ class AssistantPanel : public QFrame {
     void addToChat( QWidget* widget );
     QFrame* addCard( const QString& text );
     QLabel* addNote( const QString& text, const char* objectName );
+    void addMessage( const QString& text );
     void showMessage( const QString& text );
     void showToolCall( const QJsonObject& toolCall );
     void showPermission( const QJsonValue& requestId, const QJsonObject& toolCall,
@@ -126,8 +128,22 @@ class AssistantPanel : public QFrame {
     void stopLogin();
     void logIn( const QJsonObject& method );
     void runLogin( const QStringList& command );
-    void openChat( const QString& id );
+    // Leaves the current chat and goes on with this one
+    void openChat( Chat chat );
+    void reopenChat();
+    void pickChat( const QString& id );
+    void deleteChat( const QString& id );
+    void saveChat();
+    // Shows what is saved of the chat
+    void showChat();
+    // Session of the current agent which knows the whole chat, if there is one
+    QString knownSession() const;
+    // The chat as text, for an agent which does not know it
+    QString transcript() const;
+    // Agents repeat an earlier chat. Only needed if klogg has not saved it.
+    bool isRepeated() const;
     void clearChat();
+    void refreshHistory();
     QJsonArray mcpServers();
     void showQuestion( const QString& text );
     void showOptions( const QJsonArray& options );
@@ -142,6 +158,12 @@ class AssistantPanel : public QFrame {
     LogToolsServer* server_;
     AcpClient* client_;
     QStringList agentCommand_;
+    Chat chat_;
+    bool isChatChanged_ = false;
+    bool isImporting_ = false;
+    // What the current agent remembers
+    QJsonArray agentSessions_;
+    bool canDeleteSessions_ = false;
 
     QLabel* title_;
     AssistantOptions* options_;
@@ -161,6 +183,8 @@ class AssistantPanel : public QFrame {
     QPointer<AssistantMessage> currentMessage_;
     std::map<QString, QPointer<QLabel>> toolCalls_;
     std::map<QString, QString> toolTitles_;
+    // Tools which are saved in the chat already
+    QStringList savedTools_;
     std::vector<Permission> permissions_;
     QPointer<QFrame> loginCard_;
     QPointer<QProcess> loginProcess_;

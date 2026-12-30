@@ -25,15 +25,15 @@
 
 class QVBoxLayout;
 
-// Earlier chats, as the agent remembers them
+// Earlier chats
 class AssistantHistory : public QScrollArea {
     Q_OBJECT
 
   public:
     explicit AssistantHistory( QWidget* parent = nullptr );
 
-    // Sessions in the format of the Agent Client Protocol
-    void setSessions( const QJsonArray& sessions, bool canDelete );
+    // Sessions in the format of the Agent Client Protocol, with the "agent" as an extra
+    void setSessions( const QJsonArray& sessions );
     int count() const;
 
   Q_SIGNALS:

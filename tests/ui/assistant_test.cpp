@@ -25,12 +25,15 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLocalSocket>
 #include <QProcess>
 #include <QPushButton>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QTest>
 #include <QToolButton>
@@ -40,6 +43,7 @@
 #include "agentcommand.h"
 #include "assistanthistory.h"
 #include "assistantpanel.h"
+#include "chatstore.h"
 #include "configuration.h"
 #include "logdata.h"
 #include "logtoolsserver.h"
@@ -210,6 +214,7 @@ SCENARIO( "Log tools for the assistant", "[assistant]" )
 
 SCENARIO( "Agents only get the login made in klogg", "[assistant]" )
 {
+    QStandardPaths::setTestModeEnabled( true );
     qputenv( "GH_TOKEN", "secret" );
     const auto preset = agentPreset( "copilot" );
     const auto environment = agentEnvironment( preset );
@@ -217,11 +222,28 @@ SCENARIO( "Agents only get the login made in klogg", "[assistant]" )
     REQUIRE( !environment.contains( "GH_TOKEN" ) );
     REQUIRE( environment.value( "COPILOT_HOME" ) == agentHome( preset ) );
     REQUIRE( environment.value( "GH_CONFIG_DIR" ) == agentHome( preset ) );
+
+    // Without the login, the chats of the agent stay
+    const QDir home( agentHome( preset ) );
+    for ( const auto* name : { "config.json", "session-store.db" } ) {
+        QFile file( home.filePath( name ) );
+        REQUIRE( file.open( QIODevice::WriteOnly ) );
+    }
+    removeAgentLogin( preset );
+    REQUIRE( !home.exists( "config.json" ) );
+    REQUIRE( home.exists( "session-store.db" ) );
+    QStandardPaths::setTestModeEnabled( false );
 }
 
 SCENARIO( "Chat with an agent", "[assistant]" )
 {
+    QStandardPaths::setTestModeEnabled( true );
+    QDir( QStandardPaths::writableLocation( QStandardPaths::AppLocalDataLocation ) + "/chats" )
+        .removeRecursively();
+
     auto& config = Configuration::get();
+    config.setAssistantSignedIn( "custom", false );
+    config.setAssistantSignedIn( "claude", false );
     config.setAssistantAgent( "custom" );
     config.setAssistantCommand(
         QString( "\"%1/fake_agent\"" ).arg( QCoreApplication::applicationDirPath() ) );
@@ -284,16 +306,72 @@ SCENARIO( "Chat with an agent", "[assistant]" )
                     return label->text().contains( "No keychain" );
                 } );
             } ) );
-            REQUIRE( panel.findChildren<AssistantMessage*>().isEmpty() );
             REQUIRE( findButton( panel, "Sign in to Custom" )->isVisible() );
+        }
+        THEN( "The chat stays and goes on with another agent" )
+        {
+            REQUIRE( waitUiState( [ & ] {
+                return findButton( panel, "Sign in to Custom" )->isVisible()
+                       && lastMessage() == "You said **hello**. ";
+            } ) );
+            config.setAssistantAgent( "claude" );
+            config.save();
+            panel.signIn();
+            REQUIRE( waitUiState( [ & ] { return config.isAssistantSignedIn( "claude" ); } ) );
+            panel.send( "again" );
+            REQUIRE( waitUiState(
+                [ & ] { return lastMessage() == "You said **again**. I know the chat. "; } ) );
+
+            const auto chats = ChatStore::readAll();
+            REQUIRE( chats.size() == 1 );
+            REQUIRE( chats.front().title == "hello" );
+            REQUIRE( chats.front().agent == "claude" );
+            REQUIRE( chats.front().messages.size() == 3 );
+            config.setAssistantSignedIn( "claude", false );
+            config.setAssistantAgent( "custom" );
+        }
+    }
+
+    WHEN( "The chat is opened again and deleted" )
+    {
+        const auto id = ChatStore::readAll().front().id;
+        auto* history = panel.findChild<AssistantHistory*>();
+        panel.newChat();
+        REQUIRE( waitUiState(
+            [ & ] { return panel.findChildren<AssistantMessage*>().isEmpty(); } ) );
+        Q_EMIT history->picked( id );
+        THEN( "It is shown once, until it is deleted for good" )
+        {
+            REQUIRE( waitUiState( [ & ] {
+                return findButton( panel, "Allow" ) == nullptr
+                       && lastMessage() == "You said **hello**. ";
+            } ) );
+            QTest::qWait( 300 );
+            REQUIRE( panel.findChildren<AssistantMessage*>().size() == 1 );
+
+            Q_EMIT history->deletionRequested( id );
+            QTest::qWait( 300 );
+            REQUIRE( panel.findChildren<AssistantMessage*>().isEmpty() );
+            REQUIRE( history->count() == 0 );
+            REQUIRE( ChatStore::read( id ).messages.empty() );
         }
     }
 
     WHEN( "An earlier chat is opened with other permissions" )
     {
+        // The chat from above is not the one the agent remembers
+        for ( auto chat : ChatStore::readAll() ) {
+            chat.session = "other";
+            ChatStore::write( chat );
+        }
         config.setAssistantOptions( "custom", { { "allow_all", "on" } } );
         auto* history = panel.findChild<AssistantHistory*>();
-        REQUIRE( waitUiState( [ & ] { return history->count() == 1; } ) );
+        for ( auto* button : panel.findChildren<QToolButton*>() ) {
+            if ( button->toolTip() == "Earlier chats" ) {
+                button->click();
+            }
+        }
+        REQUIRE( waitUiState( [ & ] { return history->count() == 2; } ) );
         const auto agent = panel.findChildren<QProcess*>();
         Q_EMIT history->picked( "s" );
         THEN( "The same agent shows it and has the permissions" )
@@ -324,4 +402,5 @@ SCENARIO( "Chat with an agent", "[assistant]" )
     config.setAssistantAgent( "copilot" );
     config.setAssistantCommand( {} );
     config.save();
+    QStandardPaths::setTestModeEnabled( false );
 }

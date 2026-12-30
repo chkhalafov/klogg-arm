@@ -120,6 +120,11 @@ int main()
             promptId = id;
             const auto prompt = params.value( "prompt" ).toArray();
             say( "You said **" + prompt.first().toObject().value( "text" ).toString() + "**. " );
+            const auto hasTranscript = prompt.last().toObject().value( "text" ).toString().contains(
+                "User: hello\n\nAssistant: You said **hello**. " );
+            if ( hasTranscript ) {
+                say( "I know the chat. " );
+            }
             const QJsonObject allow{ { "optionId", "yes" }, { "name", "Allow" } };
             send( { { "id", "permission" },
                     { "method", "session/request_permission" },

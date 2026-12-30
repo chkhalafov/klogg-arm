@@ -43,6 +43,8 @@ class AcpClient : public QObject {
         QProcessEnvironment environment;
         QString workingDirectory;
         QJsonArray mcpServers;
+        // Earlier session to go on with, or empty for a new one
+        QString sessionId;
         // Asks for a login even if the agent could go on without one
         bool isLogin = false;
     };
@@ -51,11 +53,13 @@ class AcpClient : public QObject {
     ~AcpClient() override;
 
     State state() const;
+    QString sessionId() const;
 
     void start( const Settings& settings );
     void stop();
 
     // Starts a new session, or goes on with an earlier one. The old one is closed.
+    // Tells with sessionLost if it has to start a new one instead.
     void openSession( const QString& id = {} );
     // For the sessions which get opened from now on
     void setMcpServers( const QJsonArray& servers );
@@ -81,10 +85,11 @@ class AcpClient : public QObject {
     // The error is empty if all went well
     void loggedOut( const QString& error );
     void messageReceived( const QString& text );
-    // New tool call, or changed fields of a known one
     // Only when an earlier session gets opened again
     void questionReceived( const QString& text );
     void sessionsListed( const QJsonArray& sessions, bool canDelete );
+    void sessionLost();
+    // New tool call, or changed fields of a known one
     void toolCallChanged( const QJsonObject& toolCall );
     void permissionRequested( const QJsonValue& requestId, const QJsonObject& toolCall,
                               const QJsonArray& options );

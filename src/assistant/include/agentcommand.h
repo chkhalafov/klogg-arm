@@ -41,6 +41,8 @@ struct AgentPreset {
     QStringList keyVariables;
     // Arguments to add to the login commands of the agent, by the id of the login method
     std::map<QString, QStringList> loginArguments;
+    // Files in the home folder which hold the login, and no chats
+    QStringList loginFiles;
 };
 
 // The last preset is the custom one, with an empty command
@@ -53,6 +55,8 @@ QProcessEnvironment agentEnvironment();
 
 // Folder of klogg with the login and the settings of an agent
 QString agentHome( const AgentPreset& preset );
+// Also for agents which cannot log out. Keeps their chats.
+void removeAgentLogin( const AgentPreset& preset );
 
 // Environment in which the agent only knows the login made in klogg. The logins of
 // other applications are left alone, both when signing in and when signing out.

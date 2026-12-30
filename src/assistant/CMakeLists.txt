@@ -5,12 +5,14 @@ add_library(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/logtools.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/logtoolsserver.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/mcpbridge.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/chatstore.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/mcpservers.h
   ${CMAKE_CURRENT_SOURCE_DIR}/src/acpclient.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/agentcommand.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/logtools.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/logtoolsserver.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/mcpbridge.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/chatstore.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/mcpservers.cpp
 )
 

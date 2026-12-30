@@ -67,6 +67,11 @@ void AcpClient::setState( State state )
     }
 }
 
+QString AcpClient::sessionId() const
+{
+    return sessionId_;
+}
+
 void AcpClient::start( const Settings& settings )
 {
     stop();
@@ -119,7 +124,7 @@ void AcpClient::start( const Settings& settings )
                      Q_EMIT loginRequired( loginMethods_ );
                      return;
                  }
-                 openSession();
+                 openSession( settings_.sessionId );
              } );
 }
 
@@ -171,6 +176,12 @@ void AcpClient::openSession( const QString& id )
     if ( !sessionId_.isEmpty() && canCloseSessions_ ) {
         request( "session/close", { { "sessionId", sessionId_ } }, []( const auto&, const auto& ) {} );
     }
+    if ( !id.isEmpty() && !canLoadSessions_ ) {
+        sessionId_.clear();
+        Q_EMIT sessionLost();
+        openSession();
+        return;
+    }
     // The messages of an earlier session come before the answer
     sessionId_ = id;
     const auto count = ++sessionCount_;
@@ -189,6 +200,13 @@ void AcpClient::openSession( const QString& id )
                  if ( error.value( "code" ).toInt() == LoginRequiredCode ) {
                      setState( State::LoginRequired );
                      Q_EMIT loginRequired( loginMethods_ );
+                     return;
+                 }
+                 if ( !error.isEmpty() && !id.isEmpty() ) {
+                     LOG_WARNING << "Assistant lost a session: " << errorText( error );
+                     sessionId_.clear();
+                     Q_EMIT sessionLost();
+                     openSession();
                      return;
                  }
                  if ( !error.isEmpty() ) {
@@ -240,7 +258,7 @@ void AcpClient::authenticate( const QString& methodId )
                      fail( errorText( error ) );
                      return;
                  }
-                 openSession();
+                 openSession( settings_.sessionId );
              } );
 }
 
