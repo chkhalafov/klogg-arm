@@ -20,6 +20,7 @@
 #include <catch2/catch.hpp>
 
 #include <algorithm>
+#include <memory>
 
 #include <QAction>
 #include <QSignalSpy>
@@ -76,7 +77,9 @@ SCENARIO( "Files are managed from the sidebar", "[ui]" )
 
     QTemporaryDir dir;
     auto appSession = std::make_shared<Session>();
-    MainWindow mainWindow{ WindowSession{ appSession, "Sidebar", 0 } };
+    // GCC 8 and 9 crash in LTO when the window is on the stack
+    const auto window = std::make_unique<MainWindow>( WindowSession{ appSession, "Sidebar", 0 } );
+    auto& mainWindow = *window;
     mainWindow.resize( 1200, 800 );
     mainWindow.show();
 
