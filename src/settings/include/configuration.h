@@ -260,6 +260,34 @@ class Configuration final : public Persistable<Configuration> {
         enableVersionChecking_ = enabled;
     }
 
+    // AI assistant
+    QString assistantAgent() const
+    {
+        return assistantAgent_;
+    }
+    void setAssistantAgent( const QString& agent )
+    {
+        assistantAgent_ = agent;
+    }
+    // Empty for the default command of the agent
+    QString assistantCommand() const
+    {
+        return assistantCommand_;
+    }
+    void setAssistantCommand( const QString& command )
+    {
+        assistantCommand_ = command;
+    }
+    // JSON
+    QString assistantMcpServers() const
+    {
+        return assistantMcpServers_;
+    }
+    void setAssistantMcpServers( const QString& servers )
+    {
+        assistantMcpServers_ = servers;
+    }
+
     // View settings
     bool isSidebarVisible() const
     {
@@ -268,6 +296,14 @@ class Configuration final : public Persistable<Configuration> {
     void setSidebarVisible( bool isVisible )
     {
         sidebarVisible_ = isVisible;
+    }
+    bool isAssistantVisible() const
+    {
+        return assistantVisible_;
+    }
+    void setAssistantVisible( bool isVisible )
+    {
+        assistantVisible_ = isVisible;
     }
     bool isOverviewVisible() const
     {
@@ -568,6 +604,10 @@ class Configuration final : public Persistable<Configuration> {
     // View settings
     bool overviewVisible_ = true;
     bool sidebarVisible_ = true;
+    bool assistantVisible_ = false;
+    QString assistantAgent_ = "copilot";
+    QString assistantCommand_;
+    QString assistantMcpServers_;
     bool lineNumbersVisibleInMain_ = false;
     bool lineNumbersVisibleInFiltered_ = true;
     bool minimizeToTray_ = false;

@@ -260,6 +260,35 @@ replace its content with selected text. There are shortcuts `Ctrl+Z` and `Ctrl+S
 
 New tabs can be opened in Scratchpad using the `Ctrl+N` hotkey.
 
+### AI assistant
+
+`View->Show AI assistant` opens a chat about the logs which are open in the
+window. The assistant can list the open files, read and search them, scroll
+the view to a line and run a search for you. It cannot change the files.
+
+*klogg* does not talk to AI providers itself. It starts an AI agent on your
+computer which speaks the [Agent Client Protocol](https://agentclientprotocol.com):
+
+| Agent          | What to install                                     |
+|----------------|-----------------------------------------------------|
+| GitHub Copilot | `npm install -g @github/copilot`                    |
+| Gemini         | `npm install -g @google/gemini-cli`                 |
+| Claude, Codex  | Node.js; the agent is downloaded on the first start |
+
+Any other agent can be set as a custom command. The agent signs you in to its
+provider when you send the first question. It keeps the login, *klogg* does
+not see it.
+
+**Your questions, and the log lines which the assistant reads to answer them, are
+sent to the provider of the agent.** Nothing is sent before you ask something.
+
+The assistant asks before it uses other tools. By default GitHub Copilot is
+started without the permission to run commands and to write files.
+
+MCP servers can be added in the settings of the assistant, in the same
+`mcpServers` JSON format which other applications use. Both local (`command`) and
+remote (`url`) servers work. These settings are saved as plain text.
+
 ## Settings
 
 ### General

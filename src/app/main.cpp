@@ -37,6 +37,8 @@
  */
 
 #include "log.h"
+#include <cstring>
+
 #include <QtGlobal>
 #include <qapplication.h>
 #include <qthreadpool.h>
@@ -58,6 +60,7 @@
 #include "configuration.h"
 #include "logger.h"
 #include "mainwindow.h"
+#include "mcpbridge.h"
 #include "styles.h"
 
 #include "cli.h"
@@ -115,6 +118,10 @@ void setApplicationAttributes( bool enableQtHdpi, int scaleFactorRounding )
 
 int main( int argc, char* argv[] )
 {
+    if ( argc > 1 && std::strcmp( argv[ 1 ], McpBridgeOption ) == 0 ) {
+        return runMcpBridge( argc, argv );
+    }
+
 #ifdef KLOGG_USE_MIMALLOC
     mi_process_init();
 #endif

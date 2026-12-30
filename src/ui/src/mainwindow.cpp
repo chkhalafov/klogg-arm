@@ -91,6 +91,7 @@
 #include "downloader.h"
 #include "encodings.h"
 #include "favoritefiles.h"
+#include "assistantpanel.h"
 #include "filesidebar.h"
 #include "highlightersdialog.h"
 #include "highlightersmenu.h"
@@ -131,6 +132,7 @@ MainWindow::MainWindow( WindowSession session )
     , signalMux_()
     , quickFindMux_( session_.getQuickFindPattern() )
     , mainTabWidget_()
+    , logTools_( session_, mainTabWidget_ )
     , tempDir_( QDir::temp().filePath( "klogg_temp_" ) )
 {
     createActions();
@@ -305,6 +307,7 @@ void MainWindow::reTranslateUI()
 
     moreButton->setToolTip( tr( "More" ) );
     sidebar->reTranslateUI();
+    assistant->reTranslateUI();
     startPage->reTranslateUI();
 
     // action
@@ -360,6 +363,7 @@ void MainWindow::reTranslateUI()
     openUrlAction->setStatusTip( transAction( action::openUrlStatusTip ) );
 
     sidebarVisibleAction->setText( transAction( action::sidebarVisibleText ) );
+    assistantVisibleAction->setText( transAction( action::assistantVisibleText ) );
     overviewVisibleAction->setText( transAction( action::overviewVisibleText ) );
 
     lineNumbersVisibleInMainAction->setText( transAction( action::lineNumbersVisibleInMainText ) );
@@ -548,6 +552,12 @@ void MainWindow::createActions()
     sidebarVisibleAction->setCheckable( true );
     sidebarVisibleAction->setChecked( config.isSidebarVisible() );
     connect( sidebarVisibleAction, &QAction::toggled, this, &MainWindow::toggleSidebarVisibility );
+
+    assistantVisibleAction = new QAction( tr( action::assistantVisibleText ), this );
+    assistantVisibleAction->setCheckable( true );
+    assistantVisibleAction->setChecked( config.isAssistantVisible() );
+    connect( assistantVisibleAction, &QAction::toggled, this,
+             &MainWindow::toggleAssistantVisibility );
 
     overviewVisibleAction = new QAction( tr( action::overviewVisibleText ), this );
     overviewVisibleAction->setCheckable( true );
@@ -743,6 +753,8 @@ void MainWindow::loadIcons()
     addToFavoritesAction->setIcon( iconLoader_.load( "icons8-star" ) );
     addToFavoritesMenuAction->setIcon( iconLoader_.load( "icons8-star" ) );
     sidebarVisibleAction->setIcon( iconLoader_.load( "sidebar" ) );
+    assistantVisibleAction->setIcon( iconLoader_.load( "assistant" ) );
+    assistant->loadIcons();
     moreButton->setIcon( iconLoader_.load( "more" ) );
 }
 
@@ -794,6 +806,7 @@ void MainWindow::createMenus()
     openedFilesMenu = viewMenu->addMenu( tr( menu::openedFilesTitle ) );
     viewMenu->addSeparator();
     viewMenu->addAction( sidebarVisibleAction );
+    viewMenu->addAction( assistantVisibleAction );
     viewMenu->addAction( overviewVisibleAction );
     viewMenu->addSeparator();
     viewMenu->addAction( lineNumbersVisibleInMainAction );
@@ -912,6 +925,8 @@ void MainWindow::createToolBars()
     addButton( addToFavoritesAction );
     addButton( showScratchPadAction );
     toolBar->addWidget( moreButton );
+    headerAssistantAction = addButton( assistantVisibleAction );
+    headerAssistantAction->setVisible( !assistantVisibleAction->isChecked() );
 
     headerStopAction->setVisible( false );
 
@@ -934,6 +949,8 @@ void MainWindow::createLayout()
     quickFindWidget_.hide();
 
     sidebar = new FileSidebar( sidebarVisibleAction, openAction, highlightersMenu );
+    assistant = new AssistantPanel( logTools_, assistantVisibleAction );
+    assistant->setVisible( assistantVisibleAction->isChecked() );
     startPage = new StartPage( openAction, openUrlAction, openClipboardAction );
 
     auto* filePage = new QWidget();
@@ -960,9 +977,11 @@ void MainWindow::createLayout()
     splitter->setChildrenCollapsible( false );
     splitter->addWidget( sidebar );
     splitter->addWidget( content );
+    splitter->addWidget( assistant );
     splitter->setStretchFactor( 0, 0 );
     splitter->setStretchFactor( 1, 1 );
-    splitter->setSizes( { 236, 1000 } );
+    splitter->setStretchFactor( 2, 0 );
+    splitter->setSizes( { 236, 1000, 340 } );
     setCentralWidget( splitter );
 
     connect( sidebar->openFiles(), &FileList::entryActivated, this,
@@ -1419,6 +1438,18 @@ void MainWindow::toggleSidebarVisibility( bool isVisible )
     config.setSidebarVisible( isVisible );
     config.save();
     updateSidebarVisibility();
+}
+
+void MainWindow::toggleAssistantVisibility( bool isVisible )
+{
+    auto& config = Configuration::get();
+    config.setAssistantVisible( isVisible );
+    config.save();
+    assistant->setVisible( isVisible );
+    headerAssistantAction->setVisible( !isVisible );
+    if ( isVisible ) {
+        assistant->setFocus();
+    }
 }
 
 void MainWindow::toggleOverviewVisibility( bool isVisible )

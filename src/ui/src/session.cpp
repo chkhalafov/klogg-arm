@@ -115,6 +115,11 @@ ViewInterface* Session::openAlways( const QString& file_name,
     return view;
 }
 
+std::shared_ptr<LogData> Session::logData( const ViewInterface* view ) const
+{
+    return findOpenFileFromView( view )->logData;
+}
+
 Session::OpenFile* Session::findOpenFileFromView( const ViewInterface* view )
 {
     assert( view );

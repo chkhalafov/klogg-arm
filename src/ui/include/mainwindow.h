@@ -60,12 +60,14 @@
 #include "signalmux.h"
 #include "tabbedcrawlerwidget.h"
 #include "tabbedscratchpad.h"
+#include "windowlogtools.h"
 
 class QAction;
 class QActionGroup;
 class Session;
 class RecentFiles;
 class HighlightersMenu;
+class AssistantPanel;
 class FileSidebar;
 class QStackedWidget;
 class StartPage;
@@ -141,6 +143,7 @@ class MainWindow : public QMainWindow {
 
     // Change the view settings
     void toggleSidebarVisibility( bool isVisible );
+    void toggleAssistantVisibility( bool isVisible );
     void toggleOverviewVisibility( bool isVisible );
     void toggleMainLineNumbersVisibility( bool isVisible );
     void toggleFilteredLineNumbersVisibility( bool isVisible );
@@ -263,6 +266,8 @@ class MainWindow : public QMainWindow {
 
     QWidget* statusStrip;
     FileSidebar* sidebar;
+    AssistantPanel* assistant;
+    QAction* headerAssistantAction;
     StartPage* startPage;
     QStackedWidget* pages;
 
@@ -282,6 +287,7 @@ class MainWindow : public QMainWindow {
     QAction* openClipboardAction;
     QAction* openUrlAction;
     QAction* sidebarVisibleAction;
+    QAction* assistantVisibleAction;
     QAction* overviewVisibleAction;
     QAction* lineNumbersVisibleInMainAction;
     QAction* lineNumbersVisibleInFilteredAction;
@@ -332,6 +338,8 @@ class MainWindow : public QMainWindow {
 
     // The main widget
     TabbedCrawlerWidget mainTabWidget_;
+
+    WindowLogTools logTools_;
 
     TabbedScratchPad scratchPad_;
 

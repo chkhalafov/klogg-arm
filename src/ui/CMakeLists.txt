@@ -37,6 +37,9 @@ add_library(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/filesidebar.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/segmentedcontrol.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/startpage.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/assistantpanel.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/assistantsettingsdialog.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/windowlogtools.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/viewinterface.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/viewtools.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/scratchpad.h
@@ -90,6 +93,9 @@ add_library(
   ${CMAKE_CURRENT_SOURCE_DIR}/src/filesidebar.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/segmentedcontrol.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/startpage.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/assistantpanel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/assistantsettingsdialog.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/windowlogtools.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/viewtools.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/scratchpad.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/tabbedscratchpad.cpp
@@ -120,6 +126,7 @@ target_link_libraries(
   klogg_ui
   PUBLIC project_options
          project_warnings
+         klogg_assistant
          klogg_logdata
          klogg_versioncheck
          klogg_karchive

@@ -261,6 +261,16 @@ void Configuration::retrieveFromStorage( QSettings& settings )
         = settings.value( "net.verifySslPeers", DefaultConfiguration.verifySslPeers_ ).toBool();
 
     // View settings
+    assistantVisible_
+        = settings.value( "assistant.visible", DefaultConfiguration.assistantVisible_ ).toBool();
+    assistantAgent_
+        = settings.value( "assistant.agent", DefaultConfiguration.assistantAgent_ ).toString();
+    assistantCommand_
+        = settings.value( "assistant.command", DefaultConfiguration.assistantCommand_ ).toString();
+    assistantMcpServers_
+        = settings.value( "assistant.mcpServers", DefaultConfiguration.assistantMcpServers_ )
+              .toString();
+
     sidebarVisible_
         = settings.value( "view.sidebarVisible", DefaultConfiguration.sidebarVisible_ ).toBool();
     overviewVisible_
@@ -414,6 +424,10 @@ void Configuration::saveToStorage( QSettings& settings ) const
     settings.setValue( "net.verifySslPeers", verifySslPeers_ );
 
     settings.setValue( "view.overviewVisible", overviewVisible_ );
+    settings.setValue( "assistant.visible", assistantVisible_ );
+    settings.setValue( "assistant.agent", assistantAgent_ );
+    settings.setValue( "assistant.command", assistantCommand_ );
+    settings.setValue( "assistant.mcpServers", assistantMcpServers_ );
     settings.setValue( "view.sidebarVisible", sidebarVisible_ );
     settings.setValue( "view.lineNumbersVisibleInMain", lineNumbersVisibleInMain_ );
     settings.setValue( "view.lineNumbersVisibleInFiltered", lineNumbersVisibleInFiltered_ );
