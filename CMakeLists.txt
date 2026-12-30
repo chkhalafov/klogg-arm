@@ -15,7 +15,7 @@ endif()
 
 project(
   klogg
-  VERSION 24.11.0
+  VERSION 26.12.0
   DESCRIPTION "klogg log viewer"
   LANGUAGES C CXX ASM
 )
