@@ -1208,6 +1208,10 @@ void MainWindow::closeAll( ActionInitiator initiator )
 // Select all the text in the currently selected view
 void MainWindow::selectAll()
 {
+    if ( assistant->selectAll() ) {
+        return;
+    }
+
     if ( infoLine->hasFocus() ) {
         infoLine->setSelection( 0, klogg::isize( infoLine->text() ) );
     }
@@ -1222,6 +1226,10 @@ void MainWindow::copy()
     try {
         if ( infoLine->hasFocus() && infoLine->hasSelectedText() ) {
             sendTextToClipboard( infoLine->selectedText() );
+            return;
+        }
+
+        if ( assistant->copy() ) {
             return;
         }
 

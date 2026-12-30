@@ -20,6 +20,8 @@
 #include "assistantpanel.h"
 
 #include <QAction>
+#include <QApplication>
+#include <QClipboard>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDir>
@@ -398,6 +400,44 @@ void AssistantPanel::addToChat( QWidget* widget )
 {
     intro_->hide();
     chatLayout_->addWidget( widget );
+}
+
+bool AssistantPanel::copy()
+{
+    auto* focused = QApplication::focusWidget();
+    if ( focused == nullptr || !isAncestorOf( focused ) ) {
+        return false;
+    }
+
+    if ( auto* message = qobject_cast<QTextEdit*>( focused ) ) {
+        message->copy();
+    }
+    else if ( auto* input = qobject_cast<QPlainTextEdit*>( focused ) ) {
+        input->copy();
+    }
+    else if ( auto* label = qobject_cast<QLabel*>( focused ); label && label->hasSelectedText() ) {
+        QApplication::clipboard()->setText( label->selectedText() );
+    }
+    return true;
+}
+
+bool AssistantPanel::selectAll()
+{
+    auto* focused = QApplication::focusWidget();
+    if ( focused == nullptr || !isAncestorOf( focused ) ) {
+        return false;
+    }
+
+    if ( auto* message = qobject_cast<QTextEdit*>( focused ) ) {
+        message->selectAll();
+    }
+    else if ( auto* input = qobject_cast<QPlainTextEdit*>( focused ) ) {
+        input->selectAll();
+    }
+    else if ( auto* label = qobject_cast<QLabel*>( focused ) ) {
+        label->setSelection( 0, static_cast<int>( label->text().size() ) );
+    }
+    return true;
 }
 
 QLabel* AssistantPanel::addNote( const QString& text, const char* objectName )

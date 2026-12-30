@@ -81,6 +81,11 @@ class AssistantPanel : public QFrame {
     void newChat();
     void editSettings();
 
+    // The shortcuts of the window take these keys from the texts in the panel.
+    // False if none of the texts has the focus.
+    bool copy();
+    bool selectAll();
+
   protected:
     bool eventFilter( QObject* object, QEvent* event ) override;
     void showEvent( QShowEvent* event ) override;

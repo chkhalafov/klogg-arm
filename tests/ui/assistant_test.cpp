@@ -20,6 +20,8 @@
 #include <catch2/catch.hpp>
 
 #include <QAction>
+#include <QApplication>
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QLabel>
@@ -202,6 +204,19 @@ SCENARIO( "Chat with an agent", "[assistant]" )
         return messages.isEmpty() ? QString{} : messages.last()->markdown();
     };
     REQUIRE( lastMessage() == "You said **hello**. " );
+
+    WHEN( "A text is copied" )
+    {
+        auto* message = panel.findChildren<AssistantMessage*>().last();
+        message->setFocus();
+        REQUIRE( waitUiState( [ & ] { return QApplication::focusWidget() == message; } ) );
+        REQUIRE( panel.selectAll() );
+        REQUIRE( panel.copy() );
+        THEN( "It is in the clipboard" )
+        {
+            REQUIRE( QApplication::clipboard()->text().trimmed() == "You said hello." );
+        }
+    }
 
     WHEN( "The permission is given" )
     {
