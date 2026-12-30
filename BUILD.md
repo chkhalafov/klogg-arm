@@ -186,6 +186,9 @@ and not running under Rosetta: `uname -m` should print `arm64`. To check the res
 lipo -archs output/klogg.app/Contents/MacOS/klogg
 ```
 
+To get a dmg file for other people, run `packaging/osx/make_dmg.sh`. It builds klogg with Qt from qt.io in `build_dmg`,
+because Qt from Homebrew only runs on the macOS version of the build machine.
+
 Universal binaries are not supported. To get packages for both architectures build each of them separately
 and select the architecture with `-DCMAKE_OSX_ARCHITECTURES=arm64` or `-DCMAKE_OSX_ARCHITECTURES=x86_64`
 if it is different from the build machine. Qt and other libraries must support selected architecture.
