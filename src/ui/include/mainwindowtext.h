@@ -56,6 +56,8 @@ extern const char* copyPathToClipboardText;
 extern const char* copyPathToClipboardStatusTip;
 extern const char* openClipboardText;
 extern const char* openClipboardStatusTip;
+extern const char* openUrlText;
+extern const char* openUrlStatusTip;
 extern const char* sidebarVisibleText;
 extern const char* assistantVisibleText;
 extern const char* overviewVisibleText;

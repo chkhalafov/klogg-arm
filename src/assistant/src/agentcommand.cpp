@@ -186,12 +186,12 @@ QStringList splitCommand( const QString& command )
 const std::vector<AgentPreset>& agentPresets()
 {
     // The log tools of klogg only read, so they need no confirmation. The agent asks
-    // before everything else, such as commands, unless the user allows all. Web pages stay
-    // closed even then, and nothing about the user is kept at GitHub or read from there.
+    // before everything else, such as commands and web addresses, unless the user allows
+    // all. The memory and the MCP server of GitHub stay off.
     static const std::vector<AgentPreset> presets{
         { "copilot", "GitHub Copilot",
-          "copilot --acp --allow-tool=klogg --deny-tool=url --disable-builtin-mcps "
-          "--excluded-tools=web_fetch,store_memory,vote_memory", "npm install -g @github/copilot",
+          "copilot --acp --allow-tool=klogg --disable-builtin-mcps "
+          "--excluded-tools=store_memory,vote_memory", "npm install -g @github/copilot",
           // Copilot also takes the login of the GitHub CLI, if it finds one
           { "COPILOT_HOME", "GH_CONFIG_DIR" },
           { "COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN" },

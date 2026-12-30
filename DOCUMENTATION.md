@@ -101,6 +101,7 @@ if Hyperscan can't handle the search pattern. However, in this case search will 
 
 * using dedicated open file item in `File` menu or in the sidebar
 * dragging files from the file manager
+* downloading files from a provided url
 * providing one or many files via the command line
 * using recent files or favorite menu items.
 
@@ -117,6 +118,11 @@ content or extension.
 *klogg* can open compressed files (`gzip`, `bzip2`, `xz`, `lzma`). Such files are
 decompressed to a temporary folder and then opened. The compression type is
 determined automatically by file content or extension.
+
+#### Remote URLs
+
+`File->Open from URL...` downloads a file from a web address to a temporary directory and
+opens it from there. The path of a local file works too.
 
 #### Recent files
 
@@ -294,10 +300,10 @@ too.
 
 The assistant can also run commands on your computer, such as a Python script, and
 write files. It does this with the rights of your user, and asks each time before it
-does. **With `Allow all` it does not ask**, neither for commands nor for your MCP servers,
+does. **With `Allow all` it does not ask**, not for commands, web addresses or your MCP servers,
 and this stays on for later chats until you change it back. Logs can contain text from
 others which tries to mislead the assistant, so only use it with logs you trust. To
-forbid commands and writing for GitHub Copilot, set the command in the settings to
+forbid commands, web addresses and writing for GitHub Copilot, set the command in the settings to
 `copilot --acp --allow-tool=klogg --deny-tool=url --deny-tool=shell --deny-tool=write`.
 
 The clock button shows earlier chats. *klogg* keeps them on your computer, in the folder
@@ -369,6 +375,11 @@ immediately perform search when pattern is update from context menu.
     closed windows will be saved to open session on next *klogg* start.
     When exiting *klogg* using `File->Exit` all windows are saved and
     will be reopened.
+
+#### Version checking options
+
+If version checking is enabled then *klogg* looks once per week for a new version on
+GitHub, and shows a message if there is one.
 
 ### View
 
@@ -448,6 +459,13 @@ will ask user permission to extract archives content to a temporary folder.
 If you do not want *klogg* to ask for permission, check 
 "extract archives without confirmation" option.
 
+#### File download
+
+By default, *klogg* will not download files using HTTPS if certificates
+can't be checked. In some development environments self-signed 
+certificates are used. In this case, *klogg* can be instructed to ignore
+SSL errors.
+
 ### Advanced options
 
 These options refer to the customization of performance related settings.
@@ -472,10 +490,15 @@ regular expressions search.
 
 ## Privacy
 
-*klogg* does not collect or send anything about you, your computer or your logs. It does
-not check for updates, sends no crash reports, opens no network port and makes no network
-connections itself. `Help->Report issue` and the links in the `Help` menu open your
-browser. The address contains the version of *klogg* and nothing else.
+*klogg* does not collect or send anything about you, your computer or your logs. It
+sends no crash reports and opens no network port. It makes a network
+connection itself in two cases. `Open from URL` downloads the file you ask for. And once
+per week *klogg* downloads a small file from GitHub which names the latest
+version. This sends nothing but the request, and can be turned off in the settings.
+
+`Help->Report issue` opens GitHub in your browser and fills in the version of *klogg* and
+its libraries, your operating system and the type of your processor. You see this text
+and can change it before you send it. Issues are public.
 
 There are two local sockets, which only programs of your own user can reach: one opens
 files in the running window, and one gives the log tools to the AI agent while it runs.
@@ -488,8 +511,9 @@ provider, connects to that provider:
 * It sends your login, and counts which model you use and how many tokens.
 * *klogg* switches off the usage and error reports of the agents, their updates, and
   the services which do not belong to the provider, as far as the agents allow it.
-* GitHub Copilot cannot open web pages, also with `Allow all`. It only recognizes
-  addresses which are written in a command. A script can still connect to anything.
+* The assistant can open web addresses and run commands which connect somewhere. It asks
+  first, unless you have chosen `Allow all`. A web address can carry data away, such as
+  lines of your log, so check the address before you allow it.
 * File paths are shown to the model without your home folder. The agent still names
   its version and the operating system. GitHub Copilot also sends a random number which
   stands for this computer. The result of a command can contain anything the command

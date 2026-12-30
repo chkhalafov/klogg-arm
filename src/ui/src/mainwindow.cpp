@@ -43,6 +43,7 @@
 #include "configuration.h"
 #include "containers.h"
 #include "log.h"
+#include <QNetworkReply>
 #include <cassert>
 #include <exception>
 
@@ -77,6 +78,7 @@
 #include <QTextBrowser>
 #include <QToolBar>
 #include <QToolTip>
+#include <QDir>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QWindow>
@@ -87,6 +89,7 @@
 #include "crawlerwidget.h"
 #include "decompressor.h"
 #include "dispatch_to.h"
+#include "downloader.h"
 #include "encodings.h"
 #include "favoritefiles.h"
 #include "assistantpanel.h"
@@ -357,6 +360,8 @@ void MainWindow::reTranslateUI()
     openClipboardAction->setText( transAction( action::openClipboardText ) );
     openClipboardAction->setStatusTip( transAction( action::openClipboardStatusTip ) );
 
+    openUrlAction->setText( transAction( action::openUrlText ) );
+    openUrlAction->setStatusTip( transAction( action::openUrlStatusTip ) );
 
     sidebarVisibleAction->setText( transAction( action::sidebarVisibleText ) );
     assistantVisibleAction->setText( transAction( action::assistantVisibleText ) );
@@ -539,6 +544,10 @@ void MainWindow::createActions()
     openClipboardAction->setStatusTip( tr( action::openClipboardStatusTip ) );
     connect( openClipboardAction, &QAction::triggered, this,
              [ this ]( auto ) { this->openClipboard(); } );
+
+    openUrlAction = new QAction( tr( action::openUrlText ), this );
+    openUrlAction->setStatusTip( tr( action::openUrlStatusTip ) );
+    connect( openUrlAction, &QAction::triggered, this, [ this ]( auto ) { this->openUrl(); } );
 
     sidebarVisibleAction = new QAction( tr( action::sidebarVisibleText ), this );
     sidebarVisibleAction->setCheckable( true );
@@ -724,6 +733,7 @@ void MainWindow::updateShortcuts()
     setShortcuts( openInEditorAction, ShortcutAction::MainWindowOpenInEditor );
     setShortcuts( copyPathToClipboardAction, ShortcutAction::MainWindowCopyPathToClipboard );
     setShortcuts( openClipboardAction, ShortcutAction::MainWindowOpenFromClipboard );
+    setShortcuts( openUrlAction, ShortcutAction::MainWindowOpenFromUrl );
     setShortcuts( followAction, ShortcutAction::MainWindowFollowFile );
     setShortcuts( textWrapAction, ShortcutAction::MainWindowTextWrap );
     setShortcuts( reloadAction, ShortcutAction::MainWindowReload );
@@ -758,6 +768,7 @@ void MainWindow::createMenus()
     fileMenu->addAction( newWindowAction );
     fileMenu->addAction( openAction );
     fileMenu->addAction( openClipboardAction );
+    fileMenu->addAction( openUrlAction );
     recentFilesMenu = fileMenu->addMenu( tr( "Open Recent" ) );
     for ( auto i = 0u; i < recentFileActions.size(); ++i ) {
         recentFilesMenu->addAction( recentFileActions[ i ] );
@@ -941,7 +952,7 @@ void MainWindow::createLayout()
     sidebar = new FileSidebar( sidebarVisibleAction, openAction, highlightersMenu );
     assistant = new AssistantPanel( logTools_, assistantVisibleAction );
     assistant->setVisible( assistantVisibleAction->isChecked() );
-    startPage = new StartPage( openAction, openClipboardAction );
+    startPage = new StartPage( openAction, openUrlAction, openClipboardAction );
 
     auto* filePage = new QWidget();
     auto* fileLayout = new QVBoxLayout( filePage );
@@ -1072,10 +1083,52 @@ void MainWindow::open()
     const auto selectedFiles = QFileDialog::getOpenFileUrls(
         this, tr( "Open file" ), QUrl::fromLocalFile( defaultDir ), tr( "All files (*)" ) );
 
-    for ( const auto& file : selectedFiles ) {
-        if ( file.isLocalFile() ) {
-            loadFile( file.toLocalFile() );
+    std::vector<QUrl> localFiles;
+    std::vector<QUrl> remoteFiles;
+
+    std::partition_copy( selectedFiles.cbegin(), selectedFiles.cend(),
+                         std::back_inserter( localFiles ), std::back_inserter( remoteFiles ),
+                         []( const QUrl& url ) { return url.isLocalFile(); } );
+
+    for ( const auto& localFile : localFiles ) {
+        loadFile( localFile.toLocalFile() );
+    }
+
+    for ( const auto& remoteFile : remoteFiles ) {
+        openRemoteFile( remoteFile );
+    }
+}
+
+void MainWindow::openRemoteFile( const QUrl& url )
+{
+    Downloader downloader;
+
+    QProgressDialog progressDialog;
+    progressDialog.setLabelText( tr( "Downloading %1" ).arg( url.toString() ) );
+
+    connect( &downloader, &Downloader::downloadProgress,
+             [ &progressDialog ]( qint64 bytesReceived, qint64 bytesTotal ) {
+                 const auto progress = calculateProgress( bytesReceived, bytesTotal );
+                 progressDialog.setRange( 0, 100 );
+                 progressDialog.setValue( progress );
+             } );
+
+    connect( &downloader, &Downloader::finished,
+             [ &progressDialog ]( bool isOk ) { progressDialog.done( isOk ? 0 : 1 ); } );
+
+    auto tempFile = new QTemporaryFile( tempDir_.filePath( url.fileName() ), this );
+    if ( tempFile->open() ) {
+        downloader.download( url, tempFile );
+        if ( !progressDialog.exec() ) {
+            loadFile( tempFile->fileName() );
         }
+        else {
+            QMessageBox::critical( this, tr( "Klogg - File download" ), downloader.lastError() );
+        }
+    }
+    else {
+        QMessageBox::critical( this, tr( "Klogg - File download" ),
+                               tr( "Failed to create temp file" ) );
     }
 }
 
@@ -1248,6 +1301,33 @@ void MainWindow::tryOpenClipboard( int tryTimes )
 void MainWindow::openClipboard()
 {
     tryOpenClipboard( ClipboardMaxTry );
+}
+
+void MainWindow::openUrl()
+{
+    bool ok;
+    const auto urlInClipboard = QUrl::fromUserInput( QApplication::clipboard()->text() );
+    const auto selectedUrl = urlInClipboard.isValid() ? urlInClipboard.toString() : QString{};
+
+    QString url
+        = QInputDialog::getText( this, tr( "Open URL as log file" ), tr( "URL to download:" ),
+                                 QLineEdit::Normal, selectedUrl, &ok );
+    url = url.trimmed();
+    if ( !ok || url.isEmpty() ) {
+        return;
+    }
+
+    // Users also paste a path here, or an address without "https://"
+    if ( url.startsWith( "~/" ) ) {
+        url.replace( 0, 1, QDir::homePath() );
+    }
+    const auto parsedUrl = QUrl::fromUserInput( url );
+    if ( parsedUrl.isLocalFile() ) {
+        loadFile( parsedUrl.toLocalFile() );
+    }
+    else {
+        openRemoteFile( parsedUrl );
+    }
 }
 
 // Opens the 'Highlighters' dialog box

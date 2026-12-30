@@ -9,11 +9,12 @@ set -eu
 bundle=$1
 arch=$2
 
+# The shell of macOS needs the opening brackets in "case" here
 report=$(find "$bundle" -type f | while IFS= read -r file; do
     if archs=$(lipo -archs "$file" 2>/dev/null); then
         case " $archs " in
-        *" $arch "*) ;;
-        *) echo "$file: $archs" ;;
+        (*" $arch "*) ;;
+        (*) echo "$file: $archs" ;;
         esac
     fi
 done)
