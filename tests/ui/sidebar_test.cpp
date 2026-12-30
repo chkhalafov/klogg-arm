@@ -23,6 +23,7 @@
 #include <memory>
 
 #include <QAction>
+#include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -69,6 +70,27 @@ SCENARIO( "Settings from before the modern styles", "[ui]" )
              == StyleManager::ModernDarkKey );
     REQUIRE( StyleManager::migrateStyle( StyleManager::WindowsKey ) == StyleManager::WindowsKey );
     REQUIRE( StyleManager::availableStyles().contains( StyleManager::defaultPlatformStyle() ) );
+}
+
+SCENARIO( "Running an older version does not reset the style", "[ui]" )
+{
+    QTemporaryDir dir;
+    QSettings settings( dir.filePath( "klogg.conf" ), QSettings::IniFormat );
+
+    Configuration saved;
+    saved.setStyle( StyleManager::ModernLightKey );
+    saved.saveToStorage( settings );
+
+    // Older versions fall back to a style they know and save it
+    settings.setValue( "view.style", QString{ StyleManager::DarkStyleKey } );
+
+    Configuration loaded;
+    loaded.retrieveFromStorage( settings );
+    REQUIRE( loaded.style() == StyleManager::ModernLightKey );
+
+    settings.remove( "view.theme" );
+    loaded.retrieveFromStorage( settings );
+    REQUIRE( loaded.style() == StyleManager::ModernDarkKey );
 }
 
 SCENARIO( "Files are managed from the sidebar", "[ui]" )

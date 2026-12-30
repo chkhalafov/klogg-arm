@@ -283,11 +283,13 @@ void Configuration::retrieveFromStorage( QSettings& settings )
 
     useTextWrap_ = settings.value( "view.textWrap", DefaultConfiguration.useTextWrap() ).toBool();
 
-    style_ = settings.value( "view.style", DefaultConfiguration.style_ ).toString();
-
-    if ( !settings.value( "view.modernStyleMigrated", false ).toBool() ) {
-        style_ = StyleManager::migrateStyle( style_ );
-    }
+    // Older versions replace styles they do not know in view.style, so the
+    // style has its own key to survive running them side by side
+    style_ = settings
+                 .value( "view.theme",
+                         StyleManager::migrateStyle(
+                             settings.value( "view.style", DefaultConfiguration.style_ ).toString() ) )
+                 .toString();
 
     auto styles = StyleManager::availableStyles();
     if ( !styles.contains( style_ ) ) {
@@ -416,8 +418,7 @@ void Configuration::saveToStorage( QSettings& settings ) const
     settings.setValue( "view.lineNumbersVisibleInMain", lineNumbersVisibleInMain_ );
     settings.setValue( "view.lineNumbersVisibleInFiltered", lineNumbersVisibleInFiltered_ );
     settings.setValue( "view.minimizeToTray", minimizeToTray_ );
-    settings.setValue( "view.style", style_ );
-    settings.setValue( "view.modernStyleMigrated", true );
+    settings.setValue( "view.theme", style_ );
     settings.setValue( "view.language", language_ );
     settings.setValue( "view.textWrap", useTextWrap_ );
 
