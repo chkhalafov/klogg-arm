@@ -190,7 +190,9 @@ MainWindow::MainWindow( WindowSession session )
                         SLOT( handleFilteredViewChanged() ) );
 
     // Configure the main tabbed widget
-    mainTabWidget_.setDocumentMode( true );
+    // The document mode draws a line behind the tabs, the modern styles do without
+    mainTabWidget_.setDocumentMode(
+        !StyleManager::isModernStyle( Configuration::get().style() ) );
     mainTabWidget_.setMovable( true );
     // mainTabWidget_.setTabShape( QTabWidget::Triangular );
     mainTabWidget_.setTabsClosable( true );
@@ -841,13 +843,6 @@ void MainWindow::createMenus()
 
 void MainWindow::createToolBars()
 {
-    fileNameLabel = new QLabel();
-    auto fileNameFont = fileNameLabel->font();
-    fileNameFont.setBold( true );
-    fileNameLabel->setFont( fileNameFont );
-    fileNameLabel->setTextFormat( Qt::PlainText );
-    fileNameLabel->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Fixed );
-
     infoLine = new PathLine();
     // Not inherited from the toolbar, the loading gauge is painted on this color
     infoLine->setBackgroundRole( QPalette::Window );
@@ -858,8 +853,6 @@ void MainWindow::createToolBars()
     fileInfo->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed );
     auto* fileInfoLayout = new QVBoxLayout( fileInfo );
     fileInfoLayout->setContentsMargins( 6, 7, 6, 7 );
-    fileInfoLayout->setSpacing( 1 );
-    fileInfoLayout->addWidget( fileNameLabel );
     fileInfoLayout->addWidget( infoLine );
 
     sizeField = new QLabel();
@@ -1980,8 +1973,6 @@ void MainWindow::updateTitleBar( const QString& file_name )
     if ( session_.windowIndex() > 0 ) {
         indexPart = QString( " #%1" ).arg( session_.windowIndex() + 1 );
     }
-
-    fileNameLabel->setText( file_name.isEmpty() ? QString{} : shownName );
 
     setWindowTitle( tr( "%1 - %2%3" ).arg( shownName, tr( "klogg" ), indexPart ) + tr( " (build " )
                     + kloggVersion() + ")" );

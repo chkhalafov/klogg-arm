@@ -252,7 +252,6 @@ class MainWindow : public QMainWindow {
     QLabel* sizeField;
     QLabel* dateField;
     QLabel* encodingField;
-    QLabel* fileNameLabel;
 
     QToolBar* toolBar;
     QMenu* moreMenu;

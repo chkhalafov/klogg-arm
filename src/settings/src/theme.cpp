@@ -121,6 +121,7 @@ QCheckBox::indicator:disabled { border-color: @line; }
 
 QTabWidget::pane { border: 0; }
 QTabBar { qproperty-drawBase: 0; }
+QTabBar::tear { width: 0; image: none; }
 QTabBar::tab { background: transparent; color: @muted; border: 0;
     border-bottom: 2px solid transparent; padding: 6px 12px; min-height: 18px; }
 QTabBar::tab:hover { color: @text; }
