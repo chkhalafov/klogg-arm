@@ -67,7 +67,7 @@ void IssueReporter::reportIssue()
     QUrlQuery query;
     query.addQueryItem( "body", body );
 
-    QUrl url( "https://github.com/variar/klogg/issues/new" );
+    QUrl url( "https://github.com/chkhalafov/klogg-arm/issues/new" );
     url.setQuery( query );
     QDesktopServices::openUrl( url );
 }

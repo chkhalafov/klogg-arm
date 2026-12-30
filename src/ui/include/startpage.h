@@ -35,7 +35,8 @@ class StartPage : public QWidget {
     Q_OBJECT
 
   public:
-    StartPage( QAction* openAction, QAction* openClipboardAction, QWidget* parent = nullptr );
+    StartPage( QAction* openAction, QAction* openUrlAction, QAction* openClipboardAction,
+               QWidget* parent = nullptr );
 
     void setRecentFiles( const std::vector<FileListEntry>& entries );
 
@@ -53,6 +54,7 @@ class StartPage : public QWidget {
     QLabel* title_;
     QLabel* subtitle_;
     QToolButton* openButton_;
+    QToolButton* openUrlButton_;
     QToolButton* openClipboardButton_;
     QLabel* recentFilesTitle_;
     FileList* recentFiles_;

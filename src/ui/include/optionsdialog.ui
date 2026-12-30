@@ -615,6 +615,25 @@
         </widget>
        </item>
        <item>
+        <widget class="QGroupBox" name="downloadGroupBox">
+         <property name="title">
+          <string>File download</string>
+         </property>
+         <layout class="QVBoxLayout" name="verticalLayout_11">
+          <item>
+           <widget class="QCheckBox" name="verifySslCheckBox">
+            <property name="text">
+             <string>Verify certificates for https connections</string>
+            </property>
+            <property name="checked">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
         <spacer name="verticalSpacer_3">
          <property name="orientation">
           <enum>Qt::Vertical</enum>

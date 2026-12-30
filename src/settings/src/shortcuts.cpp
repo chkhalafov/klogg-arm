@@ -238,6 +238,13 @@ const ShortcutAction::ShortcutList& ShortcutAction::defaultShortcutList()
             },
         },
         {
+            MainWindowOpenFromUrl,
+            {
+                QApplication::tr( "Open file from URL" ),
+                QStringList{},
+            },
+        },
+        {
             MainWindowFollowFile,
             {
                 QApplication::tr( "Monitor file changes" ),

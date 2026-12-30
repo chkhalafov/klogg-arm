@@ -367,7 +367,12 @@ void OptionsDialog::updateDialogFromConfig()
     keepFileClosedCheckBox->setChecked( config.keepFileClosed() );
     compressedIndexCheckBox->setChecked( config.useCompressedIndex() );
     optimizeForNotLatinEncodingsCheckBox->setChecked( config.optimizeForNotLatinEncodings() );
+
+    // version checking
     checkForNewVersionCheckBox->setChecked( config.versionCheckingEnabled() );
+
+    // downloads
+    verifySslCheckBox->setChecked( config.verifySslPeers() );
 
     const auto encodingIndex = encodingComboBox->findData( config.defaultEncodingMib() );
     encodingComboBox->setCurrentIndex( encodingIndex < 0 ? 0 : encodingIndex );
@@ -534,8 +539,11 @@ void OptionsDialog::updateConfigFromDialog()
     config.setKeepFileClosed( keepFileClosedCheckBox->isChecked() );
     config.setUseCompressedIndex( compressedIndexCheckBox->isChecked() );
     config.setOptimizeForNotLatinEncodings( optimizeForNotLatinEncodingsCheckBox->isChecked() );
+
+    // version checking
     config.setVersionCheckingEnabled( checkForNewVersionCheckBox->isChecked() );
 
+    config.setVerifySslPeers( verifySslCheckBox->isChecked() );
 
     restartAppMessage = config.style() != styleComboBox->currentText();
 

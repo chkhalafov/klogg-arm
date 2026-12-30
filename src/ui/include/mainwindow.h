@@ -51,6 +51,7 @@
 
 #include "configuration.h"
 #include "crawlerwidget.h"
+#include "downloader.h"
 #include "iconloader.h"
 #include "pathline.h"
 #include "quickfindmux.h"
@@ -124,6 +125,7 @@ class MainWindow : public QMainWindow {
     void openContainingFolder();
     void openInEditor();
     void openClipboard();
+    void openUrl();
     void editHighlighters();
     void editPredefinedFilters( const QString& newFilter = {} );
     void options();
@@ -205,6 +207,7 @@ class MainWindow : public QMainWindow {
     void writeSettings();
     bool loadFile( const QString& fileName, bool followFile = false );
     bool extractAndLoadFile( const QString& fileName );
+    void openRemoteFile( const QUrl& url );
     void updateTitleBar( const QString& fileName );
     void addRecentFile( const QString& fileName );
     void updateRecentFileActions();
@@ -282,6 +285,7 @@ class MainWindow : public QMainWindow {
     QAction* openContainingFolderAction;
     QAction* openInEditorAction;
     QAction* openClipboardAction;
+    QAction* openUrlAction;
     QAction* sidebarVisibleAction;
     QAction* assistantVisibleAction;
     QAction* overviewVisibleAction;

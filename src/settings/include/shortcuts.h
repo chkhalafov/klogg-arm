@@ -75,6 +75,7 @@ struct ShortcutAction {
     static constexpr auto MainWindowOpenInEditor = "mainwindow.open_in_editor";
     static constexpr auto MainWindowCopyPathToClipboard = "mainwindow.copy_path_to_clipboard";
     static constexpr auto MainWindowOpenFromClipboard = "mainwindow.open_from_clipboard";
+    static constexpr auto MainWindowOpenFromUrl = "mainwindow.open_from_url";
 
     static constexpr auto LogViewMark = "logview.mark";
     static constexpr auto LogViewNextMark = "logview.next_mark";

@@ -101,6 +101,7 @@ if Hyperscan can't handle the search pattern. However, in this case search will 
 
 * using dedicated open file item in `File` menu or in the sidebar
 * dragging files from the file manager
+* downloading files from a provided url
 * providing one or many files via the command line
 * using recent files or favorite menu items.
 
@@ -117,6 +118,11 @@ content or extension.
 *klogg* can open compressed files (`gzip`, `bzip2`, `xz`, `lzma`). Such files are
 decompressed to a temporary folder and then opened. The compression type is
 determined automatically by file content or extension.
+
+#### Remote URLs
+
+`File->Open from URL...` downloads a file from a web address to a temporary directory and
+opens it from there. The path of a local file works too.
 
 #### Recent files
 
@@ -453,6 +459,13 @@ will ask user permission to extract archives content to a temporary folder.
 If you do not want *klogg* to ask for permission, check 
 "extract archives without confirmation" option.
 
+#### File download
+
+By default, *klogg* will not download files using HTTPS if certificates
+can't be checked. In some development environments self-signed 
+certificates are used. In this case, *klogg* can be instructed to ignore
+SSL errors.
+
 ### Advanced options
 
 These options refer to the customization of performance related settings.
@@ -478,8 +491,9 @@ regular expressions search.
 ## Privacy
 
 *klogg* does not collect or send anything about you, your computer or your logs. It
-sends no crash reports and opens no network port. It only makes one network connection
-itself: once per week it downloads a small file from GitHub which names the latest
+sends no crash reports and opens no network port. It makes a network
+connection itself in two cases. `Open from URL` downloads the file you ask for. And once
+per week *klogg* downloads a small file from GitHub which names the latest
 version. This sends nothing but the request, and can be turned off in the settings.
 
 `Help->Report issue` opens GitHub in your browser and fills in the version of *klogg* and

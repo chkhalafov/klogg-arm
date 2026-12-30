@@ -441,6 +441,15 @@ class Configuration final : public Persistable<Configuration> {
         extractArchivesAlways_ = extract;
     }
 
+    bool verifySslPeers() const
+    {
+        return verifySslPeers_;
+    }
+    void setVerifySslPeers( bool verify )
+    {
+        verifySslPeers_ = verify;
+    }
+
     bool forceFontAntialiasing() const
     {
         return forceFontAntialiasing_;
@@ -654,6 +663,8 @@ class Configuration final : public Persistable<Configuration> {
 
     bool extractArchives_ = true;
     bool extractArchivesAlways_ = false;
+
+    bool verifySslPeers_ = true;
 
     bool forceFontAntialiasing_ = false;
     bool enableQtHighDpi_ = true;

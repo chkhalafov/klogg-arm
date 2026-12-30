@@ -257,6 +257,9 @@ void Configuration::retrieveFromStorage( QSettings& settings )
         = settings.value( "perf.useCompressedIndex", DefaultConfiguration.useCompressedIndex_ )
               .toBool();
 
+    verifySslPeers_
+        = settings.value( "net.verifySslPeers", DefaultConfiguration.verifySslPeers_ ).toBool();
+
     // View settings
     assistantVisible_
         = settings.value( "assistant.visible", DefaultConfiguration.assistantVisible_ ).toBool();
@@ -420,7 +423,7 @@ void Configuration::saveToStorage( QSettings& settings ) const
     settings.setValue( "perf.useCompressedIndex", useCompressedIndex_ );
     settings.setValue( "perf.optimizeForNotLatinEncodings", optimizeForNotLatinEncodings_ );
 
-    settings.remove( "net.verifySslPeers" );
+    settings.setValue( "net.verifySslPeers", verifySslPeers_ );
 
     settings.setValue( "view.overviewVisible", overviewVisible_ );
     settings.setValue( "assistant.visible", assistantVisible_ );
